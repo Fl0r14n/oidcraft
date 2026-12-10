@@ -98,7 +98,7 @@
     },
     "packages/adapter": {
       "name": "@oidcraft/adapter",
-      "version": "0.4.1",
+      "version": "0.4.2",
       "dependencies": {
         "@oidcraft/core": "workspace:^",
         "jose": "^6.2.17",
@@ -136,7 +136,7 @@
     },
     "packages/drizzle": {
       "name": "@oidcraft/drizzle",
-      "version": "0.4.0",
+      "version": "0.4.1",
       "devDependencies": {
         "@oidcraft/adapter": "workspace:^",
         "@oidcraft/sql": "workspace:*",
@@ -152,7 +152,7 @@
     },
     "packages/kysely": {
       "name": "@oidcraft/kysely",
-      "version": "0.4.0",
+      "version": "0.4.1",
       "devDependencies": {
         "@oidcraft/adapter": "workspace:^",
         "@oidcraft/sql": "workspace:*",
@@ -169,7 +169,7 @@
     },
     "packages/provider": {
       "name": "@oidcraft/provider",
-      "version": "0.10.1",
+      "version": "0.10.2",
       "dependencies": {
         "@oidcraft/adapter": "workspace:^",
         "@oidcraft/core": "workspace:^",
@@ -245,7 +245,7 @@
     },
     "packages/typeorm": {
       "name": "@oidcraft/typeorm",
-      "version": "0.4.0",
+      "version": "0.4.1",
       "devDependencies": {
         "@oidcraft/adapter": "workspace:^",
         "@oidcraft/sql": "workspace:*",

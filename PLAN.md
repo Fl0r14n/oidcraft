@@ -12,7 +12,8 @@ functional requirement in `REQUIREMENTS.md`.
 `metadata.test.ts` exercises every advertised discovery value rather than reading it. Published as
 `@oidcraft/*`, each from a GitHub release with provenance; on 2026-11-27, after the 2026-11-26 review,
 `core` 0.6.0, `client` 0.5.0, `adapter` 0.4.0, the provider 0.10.0, the four storage adapters 0.4.0,
-`vue` 11.0.0, `react` 6.0.0 and `angular` 13.0.0, then `core` 0.6.1, `adapter` 0.4.1 and the provider 0.10.1 —
+`vue` 11.0.0, `react` 6.0.0 and `angular` 13.0.0, then `core` 0.6.1, `adapter` 0.4.1 and the provider 0.10.1, and on
+2026-12-10 `adapter` 0.4.2, the provider 0.10.2 and `drizzle`, `kysely` and `typeorm` 0.4.1 —
 with the docs site at https://fl0r14n.github.io/oidcraft/.
 Each release's notes, what to change when upgrading included, are on its GitHub release.
 
@@ -68,11 +69,6 @@ in the `claims` parameter (FR-C22) refuses a login that reports less, but nothin
   (`.env.example`), and renaming a URL people have registered breaks their sign-in for a word.
 
 ## Open
-
-- **Unreleased: `onClientSignIn` and `management.grants.endOtherSignIns`** (FR-I10), in `adapter`
-  (`family` kind, optional `artifacts.listByGrantId`), the provider and the four storage adapters. A family started
-  before it has no `family` record, so `endOtherSignIns` does not reach it; it ends at its own expiry, at most
-  `ttl.refreshTokenFamily`. Release notes say so.
 
 - **One address can belong to two accounts in the demo.** Email sign-in finds the account whose username is the
   address (FR-I9), so the seeded `ada`, whose `email` claim is `ada@example.invalid`, is never reached by it, and an

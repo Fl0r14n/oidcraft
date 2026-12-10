@@ -344,22 +344,31 @@ Each step ends green on `bun run verify` and is committed on `main`; a release i
 
 ## Waiting on upstream
 
-**`@oidcraft/ui/bun-plugin` patches `@vuetify/v0`** for its import cycle under Bun's dev bundler. Drop
-it when upstream stops needing it; if it breaks again, Reka UI for the dialog and TanStack Table for
-the table are the replacements considered.
+Checked 2026-12-10, with every dependency moved to the newest release its range allows.
 
-**TypeScript 7.1, in beta (`7.1.0-beta`).** `rolldown-plugin-dts` 0.30.x warns that its `tsgo`
+**`@oidcraft/ui/bun-plugin` patches `@vuetify/v0`** for its import cycle under Bun's dev bundler. 1.4.0
+still has it (`utilities/instance` and `utilities/helpers` import each other). Drop the patch when upstream
+stops needing it; if it breaks again, Reka UI for the dialog and TanStack Table for the table are the
+replacements considered.
+
+**`@vue/language-core` is held at ~3.3.14** by the root `overrides`. 3.4 makes `vue-tsgo` 0.3.0, the newest,
+lose a component's `generic` parameters (`UiDataTable.vue`: "Cannot find name 'T'"), which fails every
+`check` that includes `@oidcraft/ui`. Lift the override when a `vue-tsgo` release reads them under 3.4.
+
+**TypeScript 7.1, at release candidate (`7.1.1-rc`).** `rolldown-plugin-dts` 0.30.x warns that its `tsgo`
 generator on TypeScript 7.0 "will be removed in the next minor", which would fail every package's
-declaration build here, not only Vue's. `tsdown` is pinned to ^0.23.7 so a lockfile refresh cannot
-bring that in. Move to 7.1 when it is stable, before taking `rolldown-plugin-dts` 0.31; 7.1 is also
-what the plugin names for custom languages, so the Vue shim above is worth retrying then.
+declaration build here, not only Vue's; 0.30.5 is still the newest. `tsdown` stays on ^0.23 so a lockfile
+refresh cannot bring that in. Move to 7.1 when it is stable, before taking `rolldown-plugin-dts` 0.31; 7.1 is
+also what the plugin names for custom languages, so the Vue shim above is worth retrying then.
 
-**Bun, checked 2026-11-13.** Nothing tracks exposing the client certificate to a `Bun.serve` handler:
-no issue, no PR. The only movement is on `node:https`: oven-sh/bun#16834 (its `req.socket` is not a
-`TLSSocket`) has a fix open, oven-sh/bun#37255, which adds `getPeerCertificate()` to it — still open
-and unmerged, last touched 2026-11-06. If it lands, mTLS works on Bun through `./runtimes/node`'s
-`toNodeHandler` on a `node:https` server, not through `Bun.serve`, and G-8's re-verification is the
-first thing to repeat.
+**Angular's compiler still needs TypeScript 6.0**, `@angular/compiler-cli` 22.4.0-next.1 included, so
+`apps/demo-angular` stays outside the workspace (ARCHITECTURE.md §8.4).
+
+**Bun: `node:https` is fixed on Bun's main, not yet released.** oven-sh/bun#46528, merged 2026-12-04, makes
+`req.socket` a `tls.TLSSocket` and fixes oven-sh/bun#16834; Bun 1.4.5, of 2026-11-19, is the newest release
+and predates it. With the next release, mTLS should work on Bun through `./runtimes/node`'s `toNodeHandler`
+on a `node:https` server, not through `Bun.serve`, and G-8's re-verification is the first thing to repeat.
+Nothing tracks exposing the client certificate to a `Bun.serve` handler.
 
 ## Recorded here because code and docs point at it
 

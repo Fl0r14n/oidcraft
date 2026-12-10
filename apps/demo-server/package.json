@@ -12,7 +12,7 @@
     "typecheck": "bun check"
   },
   "dependencies": {
-    "@fontsource-variable/public-sans": "^5.3.0",
+    "@fontsource-variable/public-sans": "^5.3.1",
     "@modelcontextprotocol/sdk": "^1.32.2",
     "@oidcraft/adapter": "workspace:*",
     "@oidcraft/drizzle": "workspace:*",
@@ -20,10 +20,10 @@
     "@oidcraft/ui": "workspace:*",
     "@oidcraft/vue": "workspace:*",
     "drizzle-orm": "1.0.0-rc.5",
-    "jose": "^6.2.17",
+    "jose": "^6.3.1",
     "uqr": "^0.1.3",
-    "vue": "^3.5.45",
-    "vue-router": "^5.5.0"
+    "vue": "^3.5.47",
+    "vue-router": "^5.6.1"
   },
   "devDependencies": {
     "bun-plugin-tailwind": "^0.1.2",

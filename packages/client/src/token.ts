@@ -137,7 +137,9 @@ export const createToken = (
         // The answer belongs to the slot it was asked for, rekeyed or not, and only while that slot still holds what was sent.
         const settle = (refreshed: OAuthToken | undefined) => {
           if (!refreshed || isExpiredToken(refreshed)) return
-          const current = storageKey() === key ? (storage.reload(), token()) : (readSlot(key) as OAuthToken | undefined)
+          const here = storageKey() === key
+          if (here) storage.reload()
+          const current = here ? token() : (readSlot(key) as OAuthToken | undefined)
           if (current?.refresh_token !== t.refresh_token) return
           // FR-L5: stored even without an expiry; RFC 6749 §6 and OIDC Core §12.2 let it omit the refresh and ID tokens
           const kept = { ...(t.refresh_token && { refresh_token: t.refresh_token }), ...(t.id_token && { id_token: t.id_token }) }

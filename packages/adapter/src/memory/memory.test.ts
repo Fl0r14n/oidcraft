@@ -105,6 +105,20 @@ describe('memory adapter', () => {
     }
   })
 
+  // NFR-P1: an ended family's index entry would otherwise be read by every later listing until it expired.
+  test('listing a grant removes the index entries of families already ended', async () => {
+    const kv = memoryKv()
+    const adapter = fromKv(kv, { keys: await generatedKeyStore() })
+    const expiresAt = Date.now() + 60_000
+    for (const id of ['f1', 'f2'])
+      await adapter.artifacts.upsert({ id, kind: 'family', clientId: 'rp', grantId: 'g', familyId: id, payload: {}, expiresAt })
+    await adapter.artifacts.destroyByFamilyId('f1')
+    expect((await adapter.artifacts.listByGrantId?.('g', 'family'))?.map(family => family.id)).toEqual(['f2'])
+    const indexed: string[] = []
+    for await (const { key } of kv.scan('grant-index/g/family/')) indexed.push(key)
+    expect(indexed).toEqual(['grant-index/g/family/f2'])
+  })
+
   // NFR-S4: a token revoked between consume's read and its create must not come back as redeemed.
   test('consume refuses an artifact deleted while it was being consumed', async () => {
     const kv = memoryKv()

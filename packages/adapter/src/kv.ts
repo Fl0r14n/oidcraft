@@ -169,7 +169,9 @@ export const fromKv = (kv: KvStore, options: FromKvOptions): FullAdapter => {
       for await (const { key } of kv.scan(`grant-index/${grantId}/${kind}/`)) {
         const id = key.split('/')[3]
         const artifact = id && (await artifacts.find(kind, id))
+        // NFR-P1: an index entry outlives a family ended before its expiry, so the listing that finds it gone removes it.
         if (artifact) found.push(artifact)
+        else await kv.destroy(key)
       }
       return found
     },

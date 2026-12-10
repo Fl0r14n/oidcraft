@@ -33,7 +33,7 @@ export const assertFamilyLive = async (config: ResolvedConfig, familyId: string,
   throw new OAuthError('invalid_grant', { description: 'this authorization was revoked while it was being used', spec: 'RFC 9700 §4.14.2' })
 }
 
-/** Recorded before a token is written into it, so ending a client's other sign-ins either finds it or is caught by `assertFamilyLive`. */
+// FR-I10: recorded before a token is written into it, so ending a client's other sign-ins finds it or `assertFamilyLive` catches it.
 export const startFamily = async (config: ResolvedConfig, signIn: ClientSignIn) => {
   await writeArtifact(config.adapter.artifacts, {
     id: signIn.familyId,
@@ -42,7 +42,7 @@ export const startFamily = async (config: ResolvedConfig, signIn: ClientSignIn) 
     accountId: signIn.accountId,
     grantId: signIn.grantId,
     familyId: signIn.familyId,
-    payload: { sessionId: signIn.sessionId },
+    payload: { sessionId: signIn.sessionId, createdAt: Date.now() },
     expiresAt: Date.now() + config.ttl.refreshTokenFamily * 1000
   })
   return signIn

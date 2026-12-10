@@ -28,7 +28,7 @@ export const resumeSession = (app: App, path: string) =>
     return false
   })
 
-/** With `login`, the provider asks again even with a live session, for a change that wants a fresh sign-in (OIDC Core §3.1.2.1). */
+// FR-I9: `login` asks again despite a live session, for a change on an email-only account that wants a fresh sign-in.
 export const useSignIn = (path: string, prompt?: 'login') => {
   const { login } = useOAuth()
   return () => start(login, path, prompt)

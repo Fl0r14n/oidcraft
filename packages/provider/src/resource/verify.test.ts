@@ -53,7 +53,13 @@ describe('verifyAccessToken', () => {
   test('a token for the resource passes, with what the resource server needs of it', async () => {
     const verified = await provider.verifyAccessToken(at(await tokenFor(MCP)), { resource: MCP })
     if (!verified.ok) throw new Error(verified.description)
-    expect(verified.token).toMatchObject({ clientId: 'rp', scopes: ['tools'], accountId: undefined, subject: undefined })
+    expect(verified.token).toMatchObject({
+      clientId: 'rp',
+      scopes: ['tools'],
+      accountId: undefined,
+      subject: undefined,
+      familyId: undefined
+    })
     expect(verified.token.expiresAt).toBeGreaterThan(Date.now())
   })
 

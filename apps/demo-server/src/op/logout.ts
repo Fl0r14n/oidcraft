@@ -46,7 +46,7 @@ export const logoutDelivery = {
 const escapeHtml = (value: string) =>
   value.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] as string)
 
-/** A string literal for an inline script: `JSON.stringify` leaves `</script>` and `<!--` as they are, which end the script early. */
+// FR-C11: `JSON.stringify` leaves `</script>` and `<!--` in place, which would end the inline script early.
 export const scriptString = (value: string) =>
   JSON.stringify(value).replace(/[<>&\u2028\u2029]/g, c => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`)
 

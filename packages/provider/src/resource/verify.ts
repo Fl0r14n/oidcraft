@@ -126,6 +126,8 @@ export type VerifiedAccessToken = {
   subject: string | undefined
   scopes: string[]
   grantId: string | undefined
+  /** FR-T3: the family the token was issued in, which every refresh keeps; only one a sign-in started has a `family` record (FR-I10). */
+  familyId: string | undefined
   sessionId: string | undefined
   authorizationDetails: unknown[] | undefined
   /** RFC 8693 §4.1: who is acting for the subject. */
@@ -171,6 +173,7 @@ export const verifyAccessToken = async (
       subject: accountId ? (payload.subject ?? (await subjectFor(config, client, accountId))) : undefined,
       scopes: payload.scopes,
       grantId: artifact.grantId,
+      familyId: artifact.familyId,
       sessionId: payload.sessionId,
       authorizationDetails: payload.authorizationDetails,
       actor: payload.act,

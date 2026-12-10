@@ -350,9 +350,9 @@ family writes a `revoked_family` artifact before it sweeps the family's rows, an
 destroys the `Grant` before it sweeps its tokens. Every write into a family reads both after writing
 and sweeps again if either says revoked: either the writer sees the mark, or the sweep, which follows
 the mark, sees the write. No store needs a transaction for it. A family is recorded when it starts, as a
-`family` artifact under its grant written before any token, so `management.grants.endOtherSignIns`
-finds a client's other sign-ins for an account with the optional `listByGrantId` and revokes each
-the same way (FR-I10).
+`family` artifact under its grant written before any token, with the moment it started, so
+`management.grants.endOtherSignIns` finds a client's other sign-ins for an account with the optional
+`listByGrantId` and revokes, the same way, each that started before the one it was given (FR-I10).
 
 **No bearer credential reaches an adapter as itself (NFR-S11).** `createProvider` wraps the
 `ArtifactStore` it is given (`src/artifacts.ts`), so each bearer artifact is stored under the

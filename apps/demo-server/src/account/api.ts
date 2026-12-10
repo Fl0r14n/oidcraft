@@ -52,8 +52,10 @@ export const accountApi = async (request: Request, url: URL): Promise<Response |
   const emailOnly = async () => passwordless && (await accounts.passkeys.list(accountId)).length === 0
   const provePasswordless = async (response: AuthenticationResponseJSON | undefined) => {
     if (response || !(await emailOnly())) return provePasskey(response)
-    const session = token?.sessionId ? await provider.config.adapter.sessions.find(token.sessionId) : undefined
-    if (provenByEmail(session, accountId)) return undefined
+    const { adapter } = provider.config
+    const session = token?.sessionId ? await adapter.sessions.find(token.sessionId) : undefined
+    const family = token?.familyId ? await adapter.artifacts.find('family', token.familyId) : undefined
+    if (provenByEmail(session, family, accountId)) return undefined
     return json({ error: 'login_required', error_description: 'Confirm it is you: sign in again by email, then try again.' }, 403)
   }
 

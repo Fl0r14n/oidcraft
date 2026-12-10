@@ -106,9 +106,12 @@ hash, beside the session's id.
 How many sign-ins an account may hold with one client is the host's policy (FR-I10). Every
 authorization a client redeems — a code, an approved device or CIBA request — reaches
 `onClientSignIn` with its account, client, grant, family and session; a refresh does not. Passing it
-to `management.grants.endOtherSignIns` ends that client's other sign-ins for the account: their
+to `management.grants.endOtherSignIns` ends that client's earlier sign-ins for the account: their
 tokens revoked, the client sent a back-channel logout for each other session, the person's sessions
-and other clients' tokens untouched. Called from the event, the newest sign-in is the only one:
+and other clients' tokens untouched. Only earlier ones: two sign-ins ending each other at once leave
+the newer, and a sign-in already ended ends nothing, audited with `found: false`. Earlier is by the
+clock of the instance that redeemed each, so replicas need their clocks in step. Called from the event, the newest sign-in is the
+only one:
 
 ```ts
 createProvider({
@@ -120,6 +123,9 @@ createProvider({
 A client can still sign in again silently from a browser whose session lives on, which then ends the
 newer one; a host that wants the other browser asked to sign in again ends that session too, with
 `management.sessions.destroy`.
+
+A sign-in from before 0.10.2 has no record of its start, so `endOtherSignIns` does not find it; its tokens
+end on their own, within `ttl.refreshTokenFamily`.
 
 A session lives `ttl.session`, counted from the latest sign-in. `ttl.sessionIdle`, unset by default,
 also ends it that long after its last use, a sign-in, an authorization request or a refresh of a

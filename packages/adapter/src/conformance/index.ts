@@ -308,10 +308,10 @@ export const adapterConformance = (create: () => Adapter | Promise<Adapter>, opt
     },
     {
       // FR-I10: a client's sign-ins for one account are found by its grant, never by reading every artifact.
-      name: 'listByGrantId lists the live artifacts of one kind under that grant and nothing else',
+      name: 'listByGrantId, where a store has one, lists the live artifacts of one kind under that grant and nothing else',
       run: async () => {
         const adapter = await full()
-        holds(typeof adapter.artifacts.listByGrantId === 'function', 'artifacts.listByGrantId is missing, so no sign-in can end the others')
+        if (!adapter.artifacts.listByGrantId) return
         await adapter.artifacts.upsert(
           artifact({ id: 'phone', kind: 'family', grantId: 'g1', familyId: 'phone', payload: { sessionId: 's1' } })
         )
@@ -323,6 +323,12 @@ export const adapterConformance = (create: () => Adapter | Promise<Adapter>, opt
         same(listed.map(found => found.id).sort(), ['laptop', 'phone'], "the grant's live families")
         same(listed.find(found => found.id === 'phone')?.payload, { sessionId: 's1' }, 'a listed payload, read back')
         same(await adapter.artifacts.listByGrantId?.('g3', 'family'), [], 'the families of a grant that has none')
+        await adapter.artifacts.destroyByFamilyId('laptop')
+        same(
+          ((await adapter.artifacts.listByGrantId?.('g1', 'family')) ?? []).map(found => found.id),
+          ['phone'],
+          'the families left after one was ended'
+        )
       }
     },
     {

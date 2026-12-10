@@ -1,4 +1,4 @@
-import type { Artifact, ArtifactKind, ArtifactStore, EpochMillis, Expiring } from '@oidcraft/adapter'
+import type { Artifact, ArtifactKind, ArtifactStore, Created, EpochMillis, Expiring } from '@oidcraft/adapter'
 import type { CibaPayload } from './authorize/ciba'
 import type { RequestedClaims } from './authorize/claims'
 import type { Answer } from './authorize/decoupled'
@@ -93,7 +93,7 @@ export type Payloads = {
   sign_in_attempts: { generation: string; lock?: Expiring }
   password_reset: Empty
   /** Under the family id, with its grant: found by `listByGrantId`, so one client's other sign-ins can be ended (FR-I10). */
-  family: { sessionId: string }
+  family: Created & { sessionId: string }
   /** Written before a family's tokens are deleted, so a token written into it after the sweep is caught (FR-T3). */
   revoked_family: Empty
   /** A WebAuthn challenge, under its own value, for one ceremony bound to an interaction or, for a registration, an account (FR-I8). */

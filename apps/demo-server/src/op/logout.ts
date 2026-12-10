@@ -46,6 +46,10 @@ export const logoutDelivery = {
 const escapeHtml = (value: string) =>
   value.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] as string)
 
+/** A string literal for an inline script: `JSON.stringify` leaves `</script>` and `<!--` as they are, which end the script early. */
+export const scriptString = (value: string) =>
+  JSON.stringify(value).replace(/[<>&\u2028\u2029]/g, c => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`)
+
 /**
  * OIDC Front-Channel Logout 1.0 §4: the browser itself loads each client's URL, in an iframe, then goes where the provider
  * was sending it. Script moves on once every frame has loaded; a meta refresh and a link do it without script.
@@ -55,7 +59,7 @@ const frontChannelPage = (targets: FrontChannelLogout[], response: Response) => 
   const frames = targets.map(({ uri }) => `<iframe src="${escapeHtml(uri)}" title="signing out" hidden></iframe>`).join('')
   // Once only: a browser that runs both a script and a timer, or a refresh beside them, would arrive twice.
   const onward = next
-    ? `<noscript><meta http-equiv="refresh" content="3;url=${escapeHtml(next)}"></noscript><script>{let left=${targets.length},gone=false;const go=()=>{if(gone)return;gone=true;location.replace(${JSON.stringify(next)})};for(const f of document.querySelectorAll('iframe'))f.addEventListener('load',()=>--left||go());setTimeout(go,3000)}</script>`
+    ? `<noscript><meta http-equiv="refresh" content="3;url=${escapeHtml(next)}"></noscript><script>{let left=${targets.length},gone=false;const go=()=>{if(gone)return;gone=true;location.replace(${scriptString(next)})};for(const f of document.querySelectorAll('iframe'))f.addEventListener('load',()=>--left||go());setTimeout(go,3000)}</script>`
     : ''
   const link = next ? `<p><a href="${escapeHtml(next)}">Continue</a></p>` : '<p>You are signed out.</p>'
   const headers = new Headers({ 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' })

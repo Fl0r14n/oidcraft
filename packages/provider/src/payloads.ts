@@ -92,6 +92,8 @@ export type Payloads = {
   /** Failed sign-ins at one account from one address, written by `./accounts`; a lock outlives the generation it ended (G-9). */
   sign_in_attempts: { generation: string; lock?: Expiring }
   password_reset: Empty
+  /** Under the family id, with its grant: found by `listByGrantId`, so one client's other sign-ins can be ended (FR-I10). */
+  family: { sessionId: string }
   /** Written before a family's tokens are deleted, so a token written into it after the sweep is caught (FR-T3). */
   revoked_family: Empty
   /** A WebAuthn challenge, under its own value, for one ceremony bound to an interaction or, for a registration, an account (FR-I8). */

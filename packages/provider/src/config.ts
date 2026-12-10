@@ -252,6 +252,11 @@ export type ProviderEvents = {
   onFrontChannelLogout?: (targets: { clientId: string; uri: string }[]) => void | Promise<void>
   /** A session this provider ended, at the end-session endpoint or through the management API, for the host's own record of a sign-out (FR-C11). */
   onSessionEnd?: (session: Session, cause: 'logout' | 'management') => void | Promise<void>
+  /**
+   * A client issued its first tokens on an authorization: a code redeemed, a device or CIBA request approved (FR-T3).
+   * For a host limiting sign-ins per account and client, which `management.grants.endOtherSignIns` enforces (FR-I10).
+   */
+  onClientSignIn?: (signIn: ClientSignIn) => void | Promise<void>
   /** Every write through registration or the management API, every replay and every failed client authentication (FR-M3). */
   onAudit?: (event: AuditEvent) => void | Promise<void>
   /**
@@ -287,6 +292,15 @@ export type AccessTokenContext = {
   familyId: string | undefined
   resource: string | undefined
   scopes: string[]
+}
+
+/** One authorization a client holds tokens on, for one account: FR-T3's family, in the session it was granted in. */
+export type ClientSignIn = {
+  accountId: string
+  clientId: string
+  grantId: string
+  familyId: string
+  sessionId: string
 }
 
 export type AuditEvent = {

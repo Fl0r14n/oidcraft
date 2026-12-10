@@ -5,6 +5,7 @@ import { audienceFor, requestedResources } from '../authorize/resources'
 import type { ResolvedConfig } from '../config'
 import { OAuthError } from '../errors'
 import { readArtifact } from '../payloads'
+import { startFamily } from './family'
 import { type Binding, issueTokens, loadGrantAndSession } from './issue'
 import { revokeOnReplay, unlessReplayed } from './replay'
 
@@ -49,6 +50,13 @@ export const redeemAuthorizationCode = async (config: ResolvedConfig, client: Cl
 
   const { grant, session } = await loadGrantAndSession(config, artifact)
   const familyId = artifact.familyId ?? randomString()
+  const signIn = await startFamily(config, {
+    accountId: session.accountId,
+    clientId: client.clientId,
+    grantId: grant.id,
+    familyId,
+    sessionId: session.id
+  })
   const tokens = await issueTokens(config, client, grant, session, artifact.payload.scopes, {
     familyId,
     nonce: artifact.payload.nonce,
@@ -59,5 +67,5 @@ export const redeemAuthorizationCode = async (config: ResolvedConfig, client: Cl
     resources: artifact.payload.resources ?? [],
     claims: artifact.payload.claims
   })
-  return unlessReplayed(config, artifact, 'authorization code', tokens)
+  return { tokens: await unlessReplayed(config, artifact, 'authorization code', tokens), signIn }
 }

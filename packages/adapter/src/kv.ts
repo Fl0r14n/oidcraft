@@ -164,6 +164,16 @@ export const fromKv = (kv: KvStore, options: FromKvOptions): FullAdapter => {
       }
     },
 
+    async listByGrantId(grantId, kind) {
+      const found: Artifact[] = []
+      for await (const { key } of kv.scan(`grant-index/${grantId}/${kind}/`)) {
+        const id = key.split('/')[3]
+        const artifact = id && (await artifacts.find(kind, id))
+        if (artifact) found.push(artifact)
+      }
+      return found
+    },
+
     async destroyByFamilyId(familyId) {
       for await (const { key } of kv.scan(`family-index/${familyId}/`)) {
         const [, , kind, id] = key.split('/')

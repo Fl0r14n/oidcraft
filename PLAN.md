@@ -69,6 +69,11 @@ in the `claims` parameter (FR-C22) refuses a login that reports less, but nothin
 
 ## Open
 
+- **Unreleased: `onClientSignIn` and `management.grants.endOtherSignIns`** (FR-I10), in `adapter`
+  (`family` kind, optional `artifacts.listByGrantId`), the provider and the four storage adapters. A family started
+  before it has no `family` record, so `endOtherSignIns` does not reach it; it ends at its own expiry, at most
+  `ttl.refreshTokenFamily`. Release notes say so.
+
 - **Brave's own password manager** refused a passkey under `localhost`, through a phone by QR code, and
   was not retried under another name, as Proton Pass was (`.cert/README.md`). Google Password Manager
   and Proton Pass pass end to end.
@@ -318,11 +323,6 @@ Each step ends green on `bun run verify` and is committed on `main`; a release i
    Kept: `http://localhost` alone does not make a registration native (S-15, RFC 8252 §8.3).
 9. **`fromKv` lists an account's linked identities by an index** (NFR-P1), as every sign-up does through
    `linkedElsewhere`; it scanned every identity. Ones written before it are indexed once, by the first listing.
-
-### Future features
-
-- A per-client "end other sign-ins" primitive and an `onSessionStart` event, for a host limiting sign-ins per
-  account and client (one web, one MCP).
 
 ## Still open on the client libraries
 

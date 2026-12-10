@@ -80,6 +80,8 @@ export type ArtifactStore = EntityStore<Artifact, [kind: ArtifactKind, id: strin
   destroyByFamilyId(familyId: string): Promise<void>
   /** Deleting a client takes its tokens with it, those of the client-credentials grant included, which no grant reaches (FR-T7). */
   destroyByClientId(clientId: string): Promise<void>
+  /** The live artifacts of one kind under a grant, by the index `destroyByGrantId` uses; ending a client's other sign-ins needs it (FR-I10). */
+  listByGrantId?(grantId: string, kind: ArtifactKind): Promise<Artifact[]>
   /** Bounded sweep of expired rows; the runtime calls it, storage does not schedule (NFR-P3). */
   prune?(before: EpochMillis, limit: number): Promise<number>
 }

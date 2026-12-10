@@ -185,6 +185,9 @@ trusts the answer rather than re-checking it.
   index.
 - `destroyByClientId(clientId)` and `grants.destroyByClientId(clientId)` remove what a deleted client
   held: its tokens, those of the client-credentials grant included, and the consents given to it.
+- `listByGrantId(grantId, kind)` returns the live artifacts of one kind under a grant, by the same
+  `grant_id` index. It is optional: `management.grants.endOtherSignIns` needs it to find a client's
+  other sign-ins for one account, and throws without it (FR-I10).
 - `findByUserCode` is optional; the device flow needs it (FR-C7). `prune` is optional; see above.
 
 **`sessions`**

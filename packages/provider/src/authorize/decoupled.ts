@@ -3,6 +3,7 @@ import { randomString } from '@oidcraft/core'
 import type { ResolvedConfig } from '../config'
 import { OAuthError } from '../errors'
 import { findLiveSession } from '../session/session'
+import { startFamily } from '../token/family'
 import { type Binding, issueTokens } from '../token/issue'
 import { assertApproval } from './approval'
 import { recordConsent } from './consent'
@@ -90,7 +91,14 @@ export const redeem = async <R extends Request, P extends Polled>(
   if (!grant || !session)
     throw new OAuthError('invalid_grant', { description: `the grant or session behind this ${flow.noun} is gone`, spec: flow.spec })
   const familyId = randomString()
-  return issueTokens(config, client, grant, session, payload.scopes, { familyId, binding })
+  const signIn = await startFamily(config, {
+    accountId: session.accountId,
+    clientId: client.clientId,
+    grantId: grant.id,
+    familyId,
+    sessionId: session.id
+  })
+  return { tokens: await issueTokens(config, client, grant, session, payload.scopes, { familyId, binding }), signIn }
 }
 
 export type Approval = { accountId: string; sessionId: string; scopes: string[] } | { denied: true }

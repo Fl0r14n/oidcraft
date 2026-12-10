@@ -307,6 +307,25 @@ export const adapterConformance = (create: () => Adapter | Promise<Adapter>, opt
       }
     },
     {
+      // FR-I10: a client's sign-ins for one account are found by its grant, never by reading every artifact.
+      name: 'listByGrantId lists the live artifacts of one kind under that grant and nothing else',
+      run: async () => {
+        const adapter = await full()
+        holds(typeof adapter.artifacts.listByGrantId === 'function', 'artifacts.listByGrantId is missing, so no sign-in can end the others')
+        await adapter.artifacts.upsert(
+          artifact({ id: 'phone', kind: 'family', grantId: 'g1', familyId: 'phone', payload: { sessionId: 's1' } })
+        )
+        await adapter.artifacts.upsert(artifact({ id: 'laptop', kind: 'family', grantId: 'g1', familyId: 'laptop' }))
+        await adapter.artifacts.upsert(artifact({ id: 'gone', kind: 'family', grantId: 'g1', familyId: 'gone', expiresAt: past() }))
+        await adapter.artifacts.upsert(artifact({ id: 'tablet', kind: 'family', grantId: 'g2', familyId: 'tablet' }))
+        await adapter.artifacts.upsert(artifact({ id: 'r1', kind: 'refresh_token', grantId: 'g1', familyId: 'phone' }))
+        const listed = (await adapter.artifacts.listByGrantId?.('g1', 'family')) ?? []
+        same(listed.map(found => found.id).sort(), ['laptop', 'phone'], "the grant's live families")
+        same(listed.find(found => found.id === 'phone')?.payload, { sessionId: 's1' }, 'a listed payload, read back')
+        same(await adapter.artifacts.listByGrantId?.('g3', 'family'), [], 'the families of a grant that has none')
+      }
+    },
+    {
       // FR-T7: deleting a client takes what it holds, client_credentials tokens included, which no grant reaches.
       name: 'destroyByClientId removes every artifact of that client and nothing else',
       run: async () => {

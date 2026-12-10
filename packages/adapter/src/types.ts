@@ -117,6 +117,7 @@ export type ArtifactKind =
   | 'user_code_attempts'
   | 'sign_in_attempts'
   | 'password_reset'
+  | 'family'
   | 'revoked_family'
   | 'passkey_challenge'
   | 'email_sign_in'

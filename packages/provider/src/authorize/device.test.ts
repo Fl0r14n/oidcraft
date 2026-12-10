@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, test } from 'bun:test'
 import { memoryAdapter } from '@oidcraft/adapter/memory'
 import { decodeJwt } from 'jose'
-import type { Adapter, Client } from '../index'
+import type { Adapter, Client, ClientSignIn } from '../index'
 import { createProvider, type Provider } from '../provider'
 import { ISSUER, SECRET, SECRET_HASH } from '../test-flow'
 import { sectorOf } from '../token/subjects'
@@ -192,6 +192,28 @@ describe('approval', () => {
     expect(body.access_token).toBeTruthy()
     expect(body.refresh_token).toBeTruthy()
     expect(decodeJwt(body.id_token).sub).toBe('ada')
+  })
+
+  // FR-I10: the device signs in when it redeems the approval, in the approver's session.
+  test('the redeemed approval is reported as a sign-in of the device', async () => {
+    const signIns: ClientSignIn[] = []
+    provider = createProvider({
+      interactionUrl: 'https://op.example.com/interaction',
+      issuer: ISSUER,
+      adapter,
+      features: { deviceFlow: true },
+      onClientSignIn: signIn => {
+        signIns.push(signIn)
+      }
+    })
+    const { device_code, user_code } = await start()
+    await approve(user_code)
+    expect(signIns).toEqual([])
+    expect((await poll(device_code)).status).toBe(200)
+    const grant = await adapter.grants.findByAccountAndClient('ada', 'tv')
+    expect(signIns).toEqual([
+      { accountId: 'ada', clientId: 'tv', grantId: grant?.id as string, familyId: expect.any(String), sessionId: 's1' }
+    ])
   })
 
   // Approval redeems once, however many times the device polls.

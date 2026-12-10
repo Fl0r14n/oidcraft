@@ -103,6 +103,24 @@ Every sign-in sets the cookie again with a new secret, the `sid` unchanged: a co
 taken before a step-up or a `prompt=login` opens nothing after it. The store keeps only the secret's
 hash, beside the session's id.
 
+How many sign-ins an account may hold with one client is the host's policy (FR-I10). Every
+authorization a client redeems — a code, an approved device or CIBA request — reaches
+`onClientSignIn` with its account, client, grant, family and session; a refresh does not. Passing it
+to `management.grants.endOtherSignIns` ends that client's other sign-ins for the account: their
+tokens revoked, the client sent a back-channel logout for each other session, the person's sessions
+and other clients' tokens untouched. Called from the event, the newest sign-in is the only one:
+
+```ts
+createProvider({
+  // ...
+  onClientSignIn: signIn => provider.management.grants.endOtherSignIns(signIn).then(() => undefined)
+})
+```
+
+A client can still sign in again silently from a browser whose session lives on, which then ends the
+newer one; a host that wants the other browser asked to sign in again ends that session too, with
+`management.sessions.destroy`.
+
 A session lives `ttl.session`, counted from the latest sign-in. `ttl.sessionIdle`, unset by default,
 also ends it that long after its last use, a sign-in, an authorization request or a refresh of a
 token bound to it; the refresh tokens bound to it end with it.

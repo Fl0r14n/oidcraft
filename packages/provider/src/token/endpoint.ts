@@ -3,12 +3,13 @@ import { CIBA_GRANT_TYPE, redeemCibaRequest } from '../authorize/ciba'
 import { DEVICE_CODE_GRANT_TYPE, redeemDeviceCode } from '../authorize/device'
 import { proofOptions, verifyDpopProof } from '../binding/dpop'
 import { authenticateClient } from '../clients/authenticate'
-import type { ResolvedConfig } from '../config'
+import type { ClientSignIn, ResolvedConfig } from '../config'
 import type { ClientCertificate } from '../context'
 import type { Caller } from '../cors'
 import { supportedGrantTypes } from '../discovery'
 import { OAuthError } from '../errors'
 import { readForm } from '../form'
+import { guarded } from '../hooks'
 import { underFapi } from '../profile/fapi'
 import { redeemClientCredentials } from './client-credentials'
 import { redeemAuthorizationCode } from './code'
@@ -77,20 +78,24 @@ export const tokenEndpoint = async (
     })
   }
 
+  const signedIn = async <T>({ tokens, signIn }: { tokens: T; signIn: ClientSignIn }) => {
+    await guarded(config, request, () => config.onClientSignIn?.(signIn))
+    return tokens
+  }
   const body = await (async () => {
     switch (grantType) {
       case 'authorization_code':
-        return redeemAuthorizationCode(config, client, form, binding)
+        return signedIn(await redeemAuthorizationCode(config, client, form, binding))
       case 'refresh_token':
         return redeemRefreshToken(config, client, form, binding)
       case 'client_credentials':
         return redeemClientCredentials(config, client, form, binding)
       case DEVICE_CODE_GRANT_TYPE:
-        return redeemDeviceCode(config, client, form, binding)
+        return signedIn(await redeemDeviceCode(config, client, form, binding))
       case TOKEN_EXCHANGE_GRANT_TYPE:
         return redeemSubjectToken(config, client, form, binding)
       case CIBA_GRANT_TYPE:
-        return redeemCibaRequest(config, client, form, binding)
+        return signedIn(await redeemCibaRequest(config, client, form, binding))
       case JWT_BEARER_GRANT_TYPE:
         return redeemIdentityAssertion(config, client, form, binding)
       default:

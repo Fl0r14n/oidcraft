@@ -619,7 +619,10 @@ ends it, then the new one starts. Every sign-in, in place or not, sets the cooki
 so a copy of an earlier cookie gains nothing a later sign-in proved, a step-up least of all; the
 secret is apart from the session's id, so the `sid` survives it (NFR-S11). How
 many sessions an account may hold across browsers is the host's policy, through the management API
-(FR-M1).
+(FR-M1), and so is how many sign-ins it may hold with one client. Each authorization a client
+redeems, FR-T3's family, is reported to the host as a sign-in, and the management API ends that
+client's others for the account: their tokens revoked, and the client sent a back-channel logout for
+each other session one was granted in. The person's sessions, and other clients' tokens, stay.
 
 ## 8. Administration — `FR-M*`
 

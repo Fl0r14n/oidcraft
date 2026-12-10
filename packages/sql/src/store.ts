@@ -305,6 +305,9 @@ export const sqlAdapter = ({ dialect, execute, keys, accounts }: SqlAdapterOptio
       async destroyByGrantId(grantId: string) {
         await destroy('oidc_artifacts', { grant_id: grantId })
       },
+      async listByGrantId(grantId: string, kind: ArtifactKind) {
+        return (await many('oidc_artifacts', { grant_id: grantId, kind, expires_at: live() })).map(toArtifact)
+      },
       async destroyByFamilyId(familyId: string) {
         await destroy('oidc_artifacts', { family_id: familyId })
       },

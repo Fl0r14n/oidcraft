@@ -46,6 +46,7 @@ export type {
   AccessTokenContext,
   AuditEvent,
   Capabilities,
+  ClientSignIn,
   Features,
   ProviderConfig,
   ProviderEvents,

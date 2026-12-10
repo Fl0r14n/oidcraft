@@ -69,9 +69,6 @@ in the `claims` parameter (FR-C22) refuses a login that reports less, but nothin
 
 ## Open
 
-- **`completeHere` from another browser refuses a device interaction** by construction, as a device
-  one carries no stored request (FR-I9); no test drives one.
-
 - **Brave's own password manager** refused a passkey under `localhost`, through a phone by QR code, and
   was not retried under another name, as Proton Pass was (`.cert/README.md`). Google Password Manager
   and Proton Pass pass end to end.

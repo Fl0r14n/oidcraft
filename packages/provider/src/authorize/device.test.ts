@@ -395,6 +395,23 @@ describe('signing in from the verification page', () => {
     await expect(provider.interactions.complete(id, { login: { accountId: 'ada' } }, browser)).rejects.toThrow()
   })
 
+  // FR-I9.4: a device sign-in carries no request to start again elsewhere, so only its own browser finishes it.
+  test('completeHere finishes it in its own browser, and refuses another without spending it', async () => {
+    const { user_code } = await start()
+    const { redirectTo, setCookie } = await provider.device.signIn(user_code, { cookie: null })
+    const id = redirectTo.split('/').pop() as string
+    const login = { accountId: 'ada', amr: ['email'] }
+
+    const elsewhere = cookieOf((await provider.device.signIn(user_code, { cookie: null })).setCookie)
+    for (const cookie of [null, elsewhere]) {
+      await expect(provider.interactions.completeHere(id, login, cookie)).rejects.toMatchObject({ status: 403, spec: 'FR-I2' })
+    }
+
+    const done = await provider.interactions.completeHere(id, login, cookieOf(setCookie))
+    expect(done.redirectTo).toBe(`${ISSUER}/device?user_code=${normalizeUserCode(user_code)}`)
+    expect(done.setCookie).toBeString()
+  })
+
   test('is refused for a code that is unknown or already answered', async () => {
     await expect(provider.device.signIn('ZZZZ-ZZZZ', { cookie: null })).rejects.toThrow(/not one we are waiting for/)
     const { user_code } = await start()

@@ -50,7 +50,7 @@ jobs:
     env:
       REDIS_URL: redis://localhost:6379
       POSTGRES_URL: postgres://postgres:oidcraft@localhost:5432/oidcraft
-      MYSQL_URL: mysql://root:oidcraft@127.0.0.1:3306/oidcraft
+      MYSQL_URL: mysql://root:oidcraft@127.0.0.1:3306/oidcraft?allowPublicKeyRetrieval=true
       MARIADB_URL: mysql://root:oidcraft@127.0.0.1:3307/oidcraft
     steps:
       - uses: actions/checkout@v6

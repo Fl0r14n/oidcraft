@@ -54,7 +54,8 @@ Open http://localhost:3000 and sign in as `ada`, `grace` or `admin`, which `OIDC
 password is `OIDCRAFT_DEMO_PASSWORD` in `.env.example`. The provider's own pages are worth a look too:
 
 - http://localhost:3001/admin: clients, sessions, grants and keys (sign in as a username in `OIDCRAFT_ADMINS`)
-- http://localhost:3001/account: an account's own password, passkeys, authenticator app and recovery codes
+- http://localhost:3001/account: an account's own password, passkeys, authenticator app and recovery codes; an
+  account made by an email link adds its first passkey or password within minutes of that sign-in
 - http://localhost:3001/device: the screen a TV or CLI sends you to
 
 `.env.example` lists every setting, including the Google client that turns on "Sign in with Google".
@@ -80,7 +81,8 @@ apps/demo-angular   an Angular application signing in with @oidcraft/angular
 
 ```sh
 bun run verify        # what CI runs: lint, build, typecheck, tests — run it before every commit
-bun run smoke         # the demo apps clicked through in a headless browser
+bun run smoke         # the demo apps clicked through in a headless browser; a Chromium it does not find
+                      # on PATH is named by BUN_CHROME_PATH
 bun run conformance   # the OpenID Foundation suite against the demo server (needs the suite running)
 ```
 

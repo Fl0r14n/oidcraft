@@ -49,6 +49,12 @@ How to pick:
   `utf8mb4_bin`, because every id compares case-sensitively; keep that collation if you create them
   some other way. Whether your connection counts matched or changed rows does not matter: no
   adapter reads a count that the setting would change.
+- **MySQL 8.4 over a connection without TLS needs a word to `mysql2`.** MySQL 8.4 signs in with
+  `caching_sha2_password`, which needs the server's RSA key, and `mysql2` 3.26 or later no longer fetches
+  it over a plain connection, so the first query fails with "Server requested authentication using
+  caching_sha2_password". Connect over TLS (`ssl`), give the key you trust (`serverPublicKey`), or, on a
+  network you control, set `allowPublicKeyRetrieval: true`, also accepted as `?allowPublicKeyRetrieval=true`
+  on the URL. MariaDB is not affected.
 
 Every first-party adapter returns a `FullAdapter`, so it satisfies every entry point: brokering,
 local accounts and realms included. Each takes a `keys` store; the memory adapter generates one

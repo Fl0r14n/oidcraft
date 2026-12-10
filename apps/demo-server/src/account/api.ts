@@ -2,8 +2,9 @@
 import type { AuthenticationResponseJSON, RegistrationResponseJSON } from '@oidcraft/provider/accounts'
 import { passwordMessages } from '@oidcraft/ui'
 import { renderSVG } from 'uqr'
-import { ACCOUNT_CLIENT_ID, callerOf, json } from '../op/first-party'
+import { ACCOUNT_CLIENT_ID, callerTokenOf, json } from '../op/first-party'
 import { accounts, provider } from '../op/provider'
+import { provenByEmail } from './email-proof'
 
 const PASSKEY_NAME_MESSAGES = { required: 'Give the passkey a name.', tooLong: 'Use at most 64 characters.' } as const
 
@@ -22,7 +23,8 @@ const proveSecondFactor = async (accountId: string, code: string | undefined) =>
 export const accountApi = async (request: Request, url: URL): Promise<Response | undefined> => {
   const path = url.pathname.replace(/^\/account\/api/, '')
   if (!path) return undefined
-  const accountId = await callerOf(provider, request, ACCOUNT_CLIENT_ID)
+  const token = await callerTokenOf(provider, request, ACCOUNT_CLIENT_ID)
+  const accountId = token?.accountId
   if (!accountId) return json({ error: 'invalid_token', error_description: 'Your sign-in has ended. Sign in again.' }, 401)
   const credential = await provider.config.adapter.credentials?.find(accountId)
   if (!credential) {
@@ -46,6 +48,15 @@ export const accountApi = async (request: Request, url: URL): Promise<Response |
     return json({ error: 'invalid_passkey', error_description: 'That passkey did not confirm it is you.' }, 400)
   }
 
+  // An account made by email has neither: its proof is the sign-in by email its token came from (FR-I9).
+  const emailOnly = async () => passwordless && (await accounts.passkeys.list(accountId)).length === 0
+  const provePasswordless = async (response: AuthenticationResponseJSON | undefined) => {
+    if (response || !(await emailOnly())) return provePasskey(response)
+    const session = token?.sessionId ? await provider.config.adapter.sessions.find(token.sessionId) : undefined
+    if (provenByEmail(session, accountId)) return undefined
+    return json({ error: 'login_required', error_description: 'Confirm it is you: sign in again by email, then try again.' }, 403)
+  }
+
   const provePassword = async (current: string | undefined) => {
     const checked = await accounts.authenticate(credential.username, current ?? '')
     if (checked.ok) return { checked, refused: undefined }
@@ -66,20 +77,22 @@ export const accountApi = async (request: Request, url: URL): Promise<Response |
    * passkeys, or its password and, with two-step on, a code, as a passkey would let a sign-in skip that code.
    */
   const proveSignIn = async (given: { credential?: AuthenticationResponseJSON; current?: string; code?: string }) => {
+    if (passwordless) return provePasswordless(given.credential)
     if (given.credential) return provePasskey(given.credential)
-    if (passwordless) return json({ error: 'invalid_passkey', error_description: 'Confirm it with one of your passkeys.' }, 400)
     const { checked, refused } = await provePassword(given.current)
     if (refused) return refused
     return checked.ok && checked.secondFactor ? proveSecondFactor(accountId, given.code) : undefined
   }
 
   if (request.method === 'GET' && path === '/me') {
+    const passkeys = await accounts.passkeys.list(accountId)
     return json({
       username: credential.username,
       claims: credential.claims,
       passwordless,
+      emailOnly: passwordless && passkeys.length === 0,
       totp: await accounts.totp.status(accountId),
-      passkeys: await accounts.passkeys.list(accountId)
+      passkeys
     })
   }
 
@@ -160,7 +173,7 @@ export const accountApi = async (request: Request, url: URL): Promise<Response |
   if (request.method === 'POST' && path === '/recovery-codes') {
     if (passwordless) {
       const { credential: response } = (await request.json().catch(() => ({}))) as { credential?: AuthenticationResponseJSON }
-      const refused = await provePasskey(response)
+      const refused = await provePasswordless(response)
       if (refused) return refused
     } else {
       const refused = await proveSecondFactor(accountId, (await body(request)).code)
@@ -179,7 +192,7 @@ export const accountApi = async (request: Request, url: URL): Promise<Response |
       next?: string
       credential?: AuthenticationResponseJSON
     }
-    const refused = passwordless ? await provePasskey(response) : (await provePassword(current)).refused
+    const refused = passwordless ? await provePasswordless(response) : (await provePassword(current)).refused
     if (refused) return refused
     const set = await accounts.setPassword(accountId, next ?? '')
     if (!set.ok)

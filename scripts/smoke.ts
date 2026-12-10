@@ -391,6 +391,22 @@ const steps: [string, () => Promise<void>][] = [
     }
   ],
   [
+    'an account made by email, with no password or passkey, adds a passkey on the strength of that sign-in',
+    async () => {
+      const link = await askForEmailLink()
+      await view.navigate(link)
+      await submit('/email-sign-in')
+      await signedIn('/account', ADDRESS)
+      await touch(true)
+      await fill('#passkey-name', 'Smoke email passkey')
+      await press('form:has(#passkey-name) button[type=submit]')
+      await sees('Smoke email passkey')
+      await noAlert()
+      await touch(false)
+      await signOut('/account')
+    }
+  ],
+  [
     'the admin app signs an administrator in and loads every panel',
     async () => {
       await view.navigate(`${OP}/admin`)

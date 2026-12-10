@@ -25,6 +25,10 @@ SERVER_TLS_KEY=../../.cert/key.pem
 
 Passkeys belong to the host they were made on: none made under `localhost` sign in under this name.
 
+Brave cannot be the phone's passkey store: on Android (checked with 1.100) it registers only an autofill service, not a
+credential provider, so a QR-code ceremony from the desktop reaches no provider and the phone reports "No create options
+available". Google Password Manager and Proton Pass are credential providers and pass end to end.
+
 `apps/demo-react` serves https from this pair too when it is present. Its server-side render calls the
 provider, and certificate checks stay on: Bun trusts the system's CAs, which `mkcert -install` joined.
 A provider behind any other self-signed certificate needs its CA trusted, or named in

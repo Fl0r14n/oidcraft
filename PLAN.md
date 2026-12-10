@@ -74,9 +74,11 @@ in the `claims` parameter (FR-C22) refuses a login that reports less, but nothin
   before it has no `family` record, so `endOtherSignIns` does not reach it; it ends at its own expiry, at most
   `ttl.refreshTokenFamily`. Release notes say so.
 
-- **Brave's own password manager** refused a passkey under `localhost`, through a phone by QR code, and
-  was not retried under another name, as Proton Pass was (`.cert/README.md`). Google Password Manager
-  and Proton Pass pass end to end.
+- **One address can belong to two accounts in the demo.** Email sign-in finds the account whose username is the
+  address (FR-I9), so the seeded `ada`, whose `email` claim is `ada@example.invalid`, is never reached by it, and an
+  email sign-up under that address made a second account beside it. Decide whether sign-up should refuse an address
+  another account's verified `email` claims.
+
 - **What FR-C24 leaves out, on purpose until a deployment needs it:** an assertion bound by `cnf`
   (draft §9.11, and its `jwt-dpop` grant type) is refused rather than checked; Claude's own beta
   assertions, whose `sub` is opaque, are not accepted, since only an email would find their account;

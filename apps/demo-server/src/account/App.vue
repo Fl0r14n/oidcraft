@@ -9,10 +9,15 @@
     <template #actions><UiButton id="sign-out" variant="secondary" @click="signOut">Sign out</UiButton></template>
     <UiAlert v-if="error">{{ error }}</UiAlert>
     <template v-if="me">
-      <PasskeysPanel :passkeys="me.passkeys" :passwordless="me.passwordless" :two-step="me.totp.enrolled" @changed="load" />
-      <RecoveryPanel v-if="me.passwordless" :left="me.totp.recoveryCodesLeft" @changed="load" />
-      <TwoStepPanel v-else :totp="me.totp" @changed="load" />
-      <PasswordPanel :passwordless="me.passwordless" @changed="load" />
+      <PasskeysPanel
+        :passkeys="me.passkeys"
+        :passwordless="me.passwordless"
+        :email-only="me.emailOnly"
+        :two-step="me.totp.enrolled"
+        @changed="load" />
+      <RecoveryPanel v-if="me.passwordless && !me.emailOnly" :left="me.totp.recoveryCodesLeft" @changed="load" />
+      <TwoStepPanel v-else-if="!me.passwordless" :totp="me.totp" @changed="load" />
+      <PasswordPanel :passwordless="me.passwordless" :email-only="me.emailOnly" @changed="load" />
     </template>
   </UiShell>
 </template>
@@ -32,6 +37,7 @@ type Me = {
   username: string
   claims: Record<string, unknown>
   passwordless: boolean
+  emailOnly: boolean
   totp: { enrolled: boolean; recoveryCodesLeft: number }
   passkeys: { credentialId: string; name: string; createdAt: number; lastUsedAt?: number }[]
 }

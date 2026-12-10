@@ -47,9 +47,12 @@ export const administratorName = async (provider: Provider, accountId: string) =
 }
 
 /** D-8: a live token issued to `clientId` for no resource, a DPoP-bound one only with its proof; its account, or nothing. */
-export const callerOf = async (provider: Provider, request: Request, clientId: string) => {
+export const callerTokenOf = async (provider: Provider, request: Request, clientId: string) => {
   const verified = await provider.verifyAccessToken(request)
-  return verified.ok && verified.token.clientId === clientId ? verified.token.accountId : undefined
+  return verified.ok && verified.token.clientId === clientId ? verified.token : undefined
 }
+
+export const callerOf = async (provider: Provider, request: Request, clientId: string) =>
+  (await callerTokenOf(provider, request, clientId))?.accountId
 
 export const json = (body: unknown, status = 200) => Response.json(body, { status, headers: { 'cache-control': 'no-store' } })

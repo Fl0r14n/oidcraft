@@ -5,6 +5,7 @@
       works as the step after your password.
     </template>
     <UiAlert v-if="error">{{ error }}</UiAlert>
+    <UiButton v-if="stale" variant="secondary" @click="signInAgain">Sign in again</UiButton>
     <p v-if="passwordless && passkeys.length === 1" class="rounded-sheet border border-rule bg-sheet p-5 text-[0.9375rem]">
       This is your only passkey, and your account has no password. Add one on another device, so losing this one does not lock
       you out.
@@ -33,7 +34,13 @@
     <form v-if="supported" class="space-y-4 rounded-sheet border border-rule bg-sheet p-6" @submit.prevent="add">
       <UiField id="passkey-name" v-model="name" label="Name for a new passkey" maxlength="64" required />
       <p class="text-sm text-muted">
-        {{ passwordless ? 'You confirm it is you with one of your passkeys first.' : 'A passkey signs you in on its own, so it takes your password to add one.' }}
+        {{
+          emailOnly
+            ? 'You signed in by email, so a passkey takes a sign-in by email from the last few minutes. Once you have one, you sign in with it, no longer by email.'
+            : passwordless
+              ? 'You confirm it is you with one of your passkeys first.'
+              : 'A passkey signs you in on its own, so it takes your password to add one.'
+        }}
       </p>
       <template v-if="!passwordless">
         <UiField id="passkey-current" v-model="current" type="password" label="Your current password" autocomplete="current-password" required />
@@ -58,10 +65,15 @@ import { UiAlert, UiButton, UiField, UiSection } from '@oidcraft/ui/components'
 import { type CreationOptionsJSON, createPasskey, getPasskey, passkeysAvailable, type RequestOptionsJSON } from '@oidcraft/ui/passkeys'
 import { shallowRef } from 'vue'
 import { ApiError, failureMessage, useApi } from '../shared/api'
+import { useSignIn } from '../shared/session'
 
 type Passkey = { credentialId: string; name: string; createdAt: number; lastUsedAt?: number }
 
-const { passwordless = false, twoStep = false } = defineProps<{ passkeys: Passkey[]; passwordless?: boolean; twoStep?: boolean }>()
+const {
+  passwordless = false,
+  emailOnly = false,
+  twoStep = false
+} = defineProps<{ passkeys: Passkey[]; passwordless?: boolean; emailOnly?: boolean; twoStep?: boolean }>()
 const emit = defineEmits<{ changed: [] }>()
 
 const api = useApi('/account/api')
@@ -72,6 +84,8 @@ const code = shallowRef<string | undefined>('')
 const renaming = shallowRef<string>()
 const draft = shallowRef<string | undefined>('')
 const error = shallowRef('')
+const stale = shallowRef(false)
+const signInAgain = useSignIn('/account', 'login')
 
 const day = (instant: number) => new Date(instant).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
 
@@ -85,16 +99,19 @@ const ceremonyFailure = (failure: DOMException) =>
 
 const attempt = async (action: () => Promise<void>, fallback: string) => {
   error.value = ''
+  stale.value = false
   try {
     await action()
     emit('changed')
   } catch (failure) {
     error.value = failure instanceof DOMException ? ceremonyFailure(failure) : failureMessage(failure, fallback)
+    stale.value = failure instanceof ApiError && failure.status === 403
   }
 }
 
 const proof = async () => {
   if (!passwordless) return { current: current.value, code: code.value }
+  if (emailOnly) return {}
   try {
     return { credential: await getPasskey(await api<RequestOptionsJSON>('/proof/options', { method: 'POST' })) }
   } catch (failure) {

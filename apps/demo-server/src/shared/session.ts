@@ -6,7 +6,7 @@ type Login = ReturnType<typeof useOAuth>['login']
 /** What `prompt=none` answers a live session that has to ask something first (OIDC Core §3.1.2.6). */
 const MUST_ASK = ['consent_required', 'interaction_required', 'account_selection_required']
 
-const start = (login: Login, path: string, prompt?: 'none') =>
+const start = (login: Login, path: string, prompt?: 'none' | 'login') =>
   login({ responseType: 'code', redirectUri: `${location.origin}${path}/callback`, state: crypto.randomUUID(), ...(prompt && { prompt }) })
 
 /**
@@ -28,9 +28,10 @@ export const resumeSession = (app: App, path: string) =>
     return false
   })
 
-export const useSignIn = (path: string) => {
+/** With `login`, the provider asks again even with a live session, for a change that wants a fresh sign-in (OIDC Core §3.1.2.1). */
+export const useSignIn = (path: string, prompt?: 'login') => {
   const { login } = useOAuth()
-  return () => start(login, path)
+  return () => start(login, path, prompt)
 }
 
 /** A silent attempt that found no session is why the button shows, not a failure to report. */

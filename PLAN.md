@@ -342,9 +342,9 @@ Each step ends green on `bun run verify` and is committed on `main`; a release i
 
 Checked 2026-12-10, with every dependency moved to the newest release its range allows.
 
-**`@oidcraft/ui/bun-plugin` patches `@vuetify/v0`** for its import cycle under Bun's dev bundler. 1.4.0
-still has it (`utilities/instance` and `utilities/helpers` import each other). Drop the patch when upstream
-stops needing it; if it breaks again, Reka UI for the dialog and TanStack Table for the table are the
+**`@oidcraft/ui/bun-plugin` patches `@vuetify/v0`** for its import cycles under Bun's dev bundler. 1.4.0
+has thirteen (`utilities/instance` with `utilities/helpers`, and twelve components with their own child).
+`bun-plugin.test.ts` fails once v0 has none, and the cycle patches can go then; if it breaks again, Reka UI for the dialog and TanStack Table for the table are the
 replacements considered.
 
 **`@vue/language-core` is held at ~3.3.14** by the root `overrides`. 3.4 makes `vue-tsgo` 0.3.0, the newest,

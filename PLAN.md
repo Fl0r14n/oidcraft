@@ -81,6 +81,15 @@ in the `claims` parameter (FR-C22) refuses a login that reports less, but nothin
   and with no `Grant` recorded, a password reset or `grants.revoke` does not reach the tokens, which
   live at most the access-token lifetime — `artifacts.destroyByAccountId` would close that.
 
+- **Registration refuses an MCP client that mixes its redirects (FR-C9, S-15).** A client that names no
+  `application_type` is `native` only when every redirect is a loopback IP or an app's own scheme, so one
+  that registers an `https` redirect beside them, or `http://localhost` at all, is `web` and refused with
+  `invalid_redirect_uri`. Cursor is reported to register that way and to send no `application_type`; not
+  tried against a real Cursor. 0.8.0 took the app-scheme and loopback-IP mixes and already refused
+  `localhost`. Proposed: with no `application_type`, any loopback, `localhost` or app-scheme redirect makes
+  the client `native`; one that says `web` is held to `https` as now. `49c166b` refused the mix on
+  purpose, so FR-C9 and NFR-S2 change with it. Found reviewing k2's move to 0.10.2.
+
 ## Review of 2026-11-26
 
 A requirements and code review at `3f28d2e`, worked through section by section. Nothing critical; `[test]`

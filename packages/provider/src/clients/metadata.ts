@@ -1,7 +1,7 @@
 import type { Client, ClientAuthMethod } from '@oidcraft/adapter'
 import { randomString } from '@oidcraft/core'
 import { CIBA_GRANT_TYPE } from '../authorize/ciba'
-import type { ResolvedConfig } from '../config'
+import type { RegistrationDecision, ResolvedConfig } from '../config'
 import { supportedGrantTypes } from '../discovery'
 import { OAuthError } from '../errors'
 import { underFapi } from '../profile/fapi'
@@ -26,11 +26,13 @@ const assertRedirectUris = (uris: unknown, native: boolean) => {
 
 /**
  * OIDC DCR 1.0 §2: `web` when omitted — save a client whose every redirect is a loopback IP or an app's own scheme, which
- * only a native app can receive. MCP 2026-07-28 clients send it; earlier ones register such redirects without it.
+ * only a native app can receive, or one the host vouches for (FR-C9). MCP 2026-07-28 clients send it; earlier ones
+ * register such redirects without it.
  */
-const applicationTypeFrom = (raw: unknown, redirectUris: unknown) => {
+const applicationTypeFrom = (raw: unknown, redirectUris: unknown, vouched: 'native' | undefined) => {
   if (raw === 'web' || raw === 'native') return raw
   if (raw !== undefined) throw invalid(`application_type ${String(raw)} is neither web nor native`)
+  if (vouched) return vouched
   const native = Array.isArray(redirectUris) && redirectUris.length > 0 && redirectUris.every(isNativeRedirect)
   return native ? 'native' : 'web'
 }
@@ -148,8 +150,12 @@ const idTokenAlgFrom = (config: ResolvedConfig, value: unknown, existing: Client
   return underFapi(config, existing) ? {} : { idTokenSignedResponseAlg: 'RS256' }
 }
 
-export const metadataFrom = (config: ResolvedConfig, body: Record<string, unknown>, existing?: Client): Client => {
-  const applicationType = applicationTypeFrom(body.application_type, body.redirect_uris)
+export const metadataFrom = (
+  config: ResolvedConfig,
+  body: Record<string, unknown>,
+  { existing, decision }: { existing?: Client; decision: RegistrationDecision | undefined }
+): Client => {
+  const applicationType = applicationTypeFrom(body.application_type, body.redirect_uris, decision?.applicationType)
   const redirectUris = assertRedirectUris(body.redirect_uris, applicationType === 'native')
   const method = (stringFrom(body.token_endpoint_auth_method, 'token_endpoint_auth_method') ?? 'client_secret_basic') as ClientAuthMethod
   if (!config.clientAuthMethods.includes(method)) throw invalid(`token_endpoint_auth_method ${method} is not offered by this provider`)

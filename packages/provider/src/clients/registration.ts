@@ -2,7 +2,7 @@ import type { Client } from '@oidcraft/adapter'
 import { constantTimeEquals, randomString } from '@oidcraft/core'
 import { storedId } from '../artifacts'
 import { audit } from '../audit'
-import type { ResolvedConfig } from '../config'
+import type { RegistrationDecision, ResolvedConfig } from '../config'
 import { OAuthError } from '../errors'
 import { readJson } from '../form'
 import { guarded } from '../hooks'
@@ -84,7 +84,7 @@ const authorizeRegistrationAccess = async (config: ResolvedConfig, request: Requ
 }
 
 /** FR-C3: only the host's registrationPolicy can exempt a dynamically registered client, and never a public one. */
-const applyDecision = (client: Client, decision: { requirePkce?: boolean } | undefined) => {
+const applyDecision = (client: Client, decision: RegistrationDecision | undefined) => {
   if (decision?.requirePkce !== false) return
   if (client.tokenEndpointAuthMethod === 'none') throw invalid('a public client cannot be exempted from PKCE')
   client.requirePkce = false
@@ -107,7 +107,7 @@ export const registrationEndpoint = async (config: ResolvedConfig, request: Requ
     if (parsed === undefined) throw invalid('the registration request must be JSON')
     const body = objectFrom(parsed, 'the registration request')
 
-    const { client, issued } = await storableSecret(metadataFrom(config, body), true)
+    const { client, issued } = await storableSecret(metadataFrom(config, body, { decision }), true)
     await settleIdTokenAlg(config, client)
     await assertRegistrable(config, client)
     applyDecision(client, decision)
@@ -133,12 +133,12 @@ export const registrationEndpoint = async (config: ResolvedConfig, request: Requ
     return new Response(null, { status: 204, headers: { 'cache-control': 'no-store' } })
   }
 
-  // The host vets an update as it vetted the first registration; its answer, not the stored client, decides PKCE (FR-C3).
+  // The host vets an update as it vetted the first registration; its answer, not the stored client, decides what is vouched for (FR-C3, FR-C9).
   const decision = config.registrationPolicy ? await config.registrationPolicy(request.clone(), { existing: client }) : undefined
   const parsed = await readJson(request)
   if (parsed === undefined) throw invalid('the update must be JSON')
   const body = objectFrom(parsed, 'the update')
-  const metadata = metadataFrom(config, body, client)
+  const metadata = metadataFrom(config, body, { existing: client, decision })
   // A secret survives a method change only where it is kept the same way; otherwise a new one is issued.
   const sameSecret = secretKind(metadata.tokenEndpointAuthMethod) === secretKind(client.tokenEndpointAuthMethod)
   // Identity and the token that grants access to it are the server's, not the client's to change.

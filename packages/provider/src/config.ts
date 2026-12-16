@@ -39,7 +39,12 @@ export const DEFAULT_ROUTES: Routes = {
   backchannelAuthentication: '/backchannel'
 }
 
-export type RegistrationDecision = { requirePkce?: boolean }
+/** What the host vouches for in a client that registers itself: each lifts one default (FR-C3, FR-C9). */
+export type RegistrationDecision = {
+  requirePkce?: boolean
+  /** For a client known to run on the user's machine that names no `application_type`; one it names stands. */
+  applicationType?: 'native'
+}
 
 export type Ttl = {
   authorizationCode: Seconds
@@ -232,8 +237,9 @@ export type ProviderHooks = {
   /**
    * Gates open registration: an initial access token, a software statement, a rate limit. Throwing an OAuthError
    * refuses it; without it, and with the feature on, anyone may register (FR-C9). `{ requirePkce: false }` vouches
-   * for a confidential client, the only PKCE exemption for a dynamic one (FR-C3). An RFC 7592 update runs it too,
-   * with `existing` set and the registration access token in its `Authorization` header.
+   * for a confidential client, the only PKCE exemption for a dynamic one (FR-C3). `{ applicationType: 'native' }`
+   * vouches for a native app that does not say it is one, so it may mix `https` with loopback redirects. An RFC 7592
+   * update runs it too, with `existing` set and the registration access token in its `Authorization` header.
    */
   registrationPolicy?: (
     request: Request,

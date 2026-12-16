@@ -418,6 +418,30 @@ screen shows the client's host and where the person will be sent back. Older MCP
 register dynamically are served by `features: { dynamicRegistration: true }`, and may register
 `http://localhost` callbacks when they say they are `native`.
 
+Cursor, now Grok Build, does not say so: as of December 2026 it registers an `https` callback beside
+`http://localhost:8787/callback` with no `application_type`, which makes it a `web` client and refuses it.
+MCP requires a client to send one, so the default stays as it is, and `registrationPolicy` can vouch for a
+client you recognize. Its redirects are what to recognize it by, since any client can call itself Cursor:
+
+```ts
+const LOOPBACK = 'http://localhost:8787/callback'
+const CURSOR = ['https://www.cursor.com/agents/mcp/oauth/callback', LOOPBACK]
+
+createProvider({
+  features: { dynamicRegistration: true },
+  registrationPolicy: async request => {
+    const body = await request.json().catch(() => undefined)
+    const uris = body?.redirect_uris
+    // its CLI retries with the loopback alone
+    const isCursor = Array.isArray(uris) && uris.includes(LOOPBACK) && uris.every(uri => CURSOR.includes(uri))
+    return isCursor ? { applicationType: 'native' } : undefined
+  }
+  // …
+})
+```
+
+A client that says it is `web` is held to `https` whatever the policy answers.
+
 ### Enterprise-managed authorization
 
 An organization's IdP can sign a person in to an MCP client and hand the client an identity assertion

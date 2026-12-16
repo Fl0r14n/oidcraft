@@ -3,6 +3,7 @@ import { generateKey, staticKeyStore } from '@oidcraft/adapter'
 import { createProvider } from '@oidcraft/provider'
 import { seedFapiDemoClient } from '../fapi/demo'
 import { screens } from '../interaction/screens'
+import { registrationPolicy } from '../mcp/registration'
 import { mcpEnabled, mcpResources, resolveClientMetadata } from '../mcp/server'
 import { accountStore, createDemoAccounts, seedDemoAccounts } from './accounts'
 import { devSecret } from './dev-secrets'
@@ -69,7 +70,7 @@ export const provider = createProvider({
   // Both logouts, delivered: back-channel tokens POSTed, front-channel URLs loaded by the browser (FR-C11).
   ...logoutDelivery,
   // An MCP client registers itself, or names a metadata document it serves (FR-C9, FR-C20).
-  ...(mcpEnabled && { resources: mcpResources(), resolveClientMetadata })
+  ...(mcpEnabled && { resources: mcpResources(), resolveClientMetadata, registrationPolicy })
 })
 
 /** With realms on, the control plane the operator signs in through. */

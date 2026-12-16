@@ -128,7 +128,9 @@ The request body is untrusted input: one that is not an object, a member of the 
 `jwks` that is not a key set or carries private members, or `jwks` together with `jwks_uri` is
 `invalid_client_metadata`, never a 500. Gating it on an initial access token (RFC 7591 §3) or a
 software statement is the host's `registrationPolicy`. A `web` client's redirect URIs are `https`;
-loopback addresses and private-use schemes are a `native` client's (RFC 8252 §7, NFR-S2). An update
+loopback addresses and private-use schemes are a `native` client's (RFC 8252 §7, NFR-S2). A client that
+names no `application_type` is `native` only when every redirect is one of those, a loopback meaning an IP
+literal, or when `registrationPolicy` vouches that it is; one it names stands. An update
 (RFC 7592) that changes how a client authenticates keeps nothing the operator granted it (FR-M1): what
 was vouched for a client authenticating one way is not vouched for another.
 

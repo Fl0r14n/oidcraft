@@ -476,6 +476,61 @@ describe('dynamic client registration', () => {
     })
   })
 
+  // FR-C9: the default stays strict; only the host can say that a client which names no type is native.
+  describe('registrationPolicy vouching for a native client', () => {
+    // As Cursor 3.34.23 registers, captured 2026-12-16, `application_type` missing.
+    const cursor = {
+      client_name: 'Cursor',
+      redirect_uris: ['https://www.cursor.com/agents/mcp/oauth/callback', 'http://localhost:8787/callback'],
+      token_endpoint_auth_method: 'none',
+      grant_types: ['authorization_code', 'refresh_token'],
+      response_types: ['code']
+    }
+    let vouch: boolean
+    let vouching: Provider
+    beforeEach(() => {
+      vouch = true
+      vouching = createProvider({
+        interactionUrl: 'https://op.example.com/interaction',
+        issuer: ISSUER,
+        adapter,
+        features: { dynamicRegistration: true },
+        registrationPolicy: () => (vouch ? { applicationType: 'native' } : undefined)
+      })
+    })
+    const send = (body: unknown, init: RequestInit = {}, query = '') =>
+      vouching.handle(new Request(`${ISSUER}/register${query}`, { method: 'POST', body: JSON.stringify(body), ...init }))
+
+    test('a mix of https and localhost is refused without it, and native with it', async () => {
+      expect((await register(cursor)).status).toBe(400)
+      const response = await send(cursor)
+      expect(response.status).toBe(201)
+      const body = await response.json()
+      expect(body.application_type).toBe('native')
+      expect(body.redirect_uris).toEqual(cursor.redirect_uris)
+    })
+
+    test('a client that says it is web is held to https all the same', async () => {
+      expect((await send({ ...cursor, application_type: 'web' })).status).toBe(400)
+      expect((await send({ ...cursor, application_type: 'desktop' })).status).toBe(400)
+    })
+
+    test('it lifts nothing a native client is held to', async () => {
+      for (const uri of ['http://rp.example.com/cb', 'javascript:alert(1)']) {
+        expect((await send({ ...cursor, redirect_uris: [uri] })).status).toBe(400)
+      }
+    })
+
+    test('an update is vouched for again, or refused', async () => {
+      const created = await (await send(cursor)).json()
+      const init = { method: 'PUT', headers: { authorization: `Bearer ${created.registration_access_token}` } }
+      const query = `?client_id=${created.client_id}`
+      expect((await send(cursor, init, query)).status).toBe(200)
+      vouch = false
+      expect((await send(cursor, init, query)).status).toBe(400)
+    })
+  })
+
   test('registrationPolicy can refuse an open registration', async () => {
     const gated = createProvider({
       interactionUrl: 'https://op.example.com/interaction',

@@ -169,7 +169,7 @@
     },
     "packages/provider": {
       "name": "@oidcraft/provider",
-      "version": "0.10.2",
+      "version": "0.11.0",
       "dependencies": {
         "@oidcraft/adapter": "workspace:^",
         "@oidcraft/core": "workspace:^",

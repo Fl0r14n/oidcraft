@@ -233,6 +233,11 @@ not:
 - **Identity assertions:** which issuer is trusted, for which workspace, with which keys. The JWT
   bearer grant type is not supported without `assertionTrust` (FR-C24).
 - **Dynamic client registration:** disabled unless turned on (FR-C9).
+- **A self-registered client that mixes `https` with `http://localhost`** and does not say it is
+  `native`: refused, as a website's redirects are `https`. `registrationPolicy` may answer
+  `{ applicationType: 'native' }` for one you recognize by its redirects, as Cursor needs today. Never
+  answer it for every client: a website registered that way would accept its sign-ins on any
+  `localhost` port, where another program on the person's machine can listen (NFR-S2).
 - **Upstream access and refresh tokens:** not stored unless a provider opts in. When stored, they are
   encrypted at rest by the adapter and never returned to a downstream client by default (FR-F10,
   NFR-S9).

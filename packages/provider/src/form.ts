@@ -45,9 +45,8 @@ export const readForm = async (request: Request) => {
   return new URLSearchParams(body)
 }
 
-/** JSON, read under the same cap; undefined for a body that is not JSON. */
-export const readJson = async (request: Request): Promise<unknown> => {
-  const body = await readBody(request)
+/** Undefined for a body that is not JSON. */
+export const jsonFrom = (body: string): unknown => {
   try {
     return JSON.parse(body)
   } catch {

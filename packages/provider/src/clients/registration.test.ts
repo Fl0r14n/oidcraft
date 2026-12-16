@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, test } from 'bun:test'
 import { memoryAdapter } from '@oidcraft/adapter/memory'
 import { OAuthError } from '../errors'
+import { MAX_BODY_BYTES } from '../form'
 import type { Adapter, AuditEvent, Client } from '../index'
 import { createProvider, type Provider } from '../provider'
 import { ISSUER, REDIRECT } from '../test-flow'
@@ -529,6 +530,36 @@ describe('dynamic client registration', () => {
       vouch = false
       expect((await send(cursor, init, query)).status).toBe(400)
     })
+  })
+
+  // NFR-S12: a policy that reads the body would otherwise hold one of any size before the cap saw it.
+  test('registrationPolicy never sees a body over the cap, by its declared length or as it streams in', async () => {
+    const seen: number[] = []
+    const reading = createProvider({
+      interactionUrl: 'https://op.example.com/interaction',
+      issuer: ISSUER,
+      adapter,
+      features: { dynamicRegistration: true },
+      registrationPolicy: async request => {
+        seen.push((await request.text()).length)
+      }
+    })
+    const small = JSON.stringify(valid)
+    const created = await (await reading.handle(new Request(`${ISSUER}/register`, { method: 'POST', body: small }))).json()
+    const big = JSON.stringify({ ...valid, client_name: 'x'.repeat(MAX_BODY_BYTES) })
+    const streamed = () => new Blob([big]).stream()
+    const authorization = `Bearer ${created.registration_access_token}`
+    for (const body of [() => big, streamed]) {
+      const post = new Request(`${ISSUER}/register`, { method: 'POST', body: body() })
+      expect((await reading.handle(post)).status).toBe(413)
+      const put = new Request(`${ISSUER}/register?client_id=${created.client_id}`, {
+        method: 'PUT',
+        headers: { authorization },
+        body: body()
+      })
+      expect((await reading.handle(put)).status).toBe(413)
+    }
+    expect(seen).toEqual([small.length])
   })
 
   test('registrationPolicy can refuse an open registration', async () => {

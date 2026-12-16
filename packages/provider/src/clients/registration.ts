@@ -4,7 +4,7 @@ import { storedId } from '../artifacts'
 import { audit } from '../audit'
 import type { RegistrationDecision, ResolvedConfig } from '../config'
 import { OAuthError } from '../errors'
-import { readJson } from '../form'
+import { jsonFrom, readBody } from '../form'
 import { guarded } from '../hooks'
 import { signingAlgorithms } from '../keys/keys'
 import { defaultSigningAlg } from '../profile/fapi'
@@ -97,13 +97,18 @@ const settleIdTokenAlg = async (config: ResolvedConfig, client: Client) => {
   if (alg) client.idTokenSignedResponseAlg = alg
 }
 
+/** The hook gets a copy of a body already read under the cap: reading the request itself, it would hold one of any size (NFR-S12). */
+const vet = async (config: ResolvedConfig, request: Request, existing: Client | undefined) => {
+  const body = await readBody(request)
+  return { body: jsonFrom(body), decision: await config.registrationPolicy?.(new Request(request, { body }), { existing }) }
+}
+
 /** OIDC Dynamic Client Registration 1.0 and RFC 7592. Off unless a deployment turns it on (FR-C9). */
 export const registrationEndpoint = async (config: ResolvedConfig, request: Request) => {
   const url = new URL(request.url)
 
   if (request.method === 'POST') {
-    const decision = config.registrationPolicy ? await config.registrationPolicy(request.clone(), { existing: undefined }) : undefined
-    const parsed = await readJson(request)
+    const { body: parsed, decision } = await vet(config, request, undefined)
     if (parsed === undefined) throw invalid('the registration request must be JSON')
     const body = objectFrom(parsed, 'the registration request')
 
@@ -134,8 +139,7 @@ export const registrationEndpoint = async (config: ResolvedConfig, request: Requ
   }
 
   // The host vets an update as it vetted the first registration; its answer, not the stored client, decides what is vouched for (FR-C3, FR-C9).
-  const decision = config.registrationPolicy ? await config.registrationPolicy(request.clone(), { existing: client }) : undefined
-  const parsed = await readJson(request)
+  const { body: parsed, decision } = await vet(config, request, client)
   if (parsed === undefined) throw invalid('the update must be JSON')
   const body = objectFrom(parsed, 'the update')
   const metadata = metadataFrom(config, body, { existing: client, decision })

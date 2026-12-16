@@ -13,7 +13,8 @@ functional requirement in `REQUIREMENTS.md`.
 `@oidcraft/*`, each from a GitHub release with provenance; on 2026-11-27, after the 2026-11-26 review,
 `core` 0.6.0, `client` 0.5.0, `adapter` 0.4.0, the provider 0.10.0, the four storage adapters 0.4.0,
 `vue` 11.0.0, `react` 6.0.0 and `angular` 13.0.0, then `core` 0.6.1, `adapter` 0.4.1 and the provider 0.10.1, and on
-2026-12-10 `adapter` 0.4.2, the provider 0.10.2 and `drizzle`, `kysely` and `typeorm` 0.4.1 —
+2026-12-10 `adapter` 0.4.2, the provider 0.10.2 and `drizzle`, `kysely` and `typeorm` 0.4.1, and on 2026-12-16 the
+provider 0.11.0 —
 with the docs site at https://fl0r14n.github.io/oidcraft/.
 Each release's notes, what to change when upgrading included, are on its GitHub release.
 
@@ -87,8 +88,8 @@ in the `claims` parameter (FR-C22) refuses a login that reports less, but nothin
   same code; `grok` 1.0.x sends `native`. 0.8.0 and 0.10.2 both refuse it. MCP 2026-07-28 requires the type and
   Cursor has had it reported since October 2025, so S-15 stands, and the host vouches instead:
   `registrationPolicy` may answer `{ applicationType: 'native' }`. `apps/demo-server/src/mcp/registration.ts` does it for
-  Cursor's redirects. Left: release the provider (a new option, so a minor), and remove the demo's check once Cursor
-  sends a type. Grok Bot's list differs (`grokbot://`, a second `https` callback) and was read from code, never captured.
+  Cursor's redirects; released in the provider 0.11.0. Left: remove the demo's check once Cursor sends a type. Grok
+  Bot's list differs (`grokbot://`, a second `https` callback) and was read from code, never captured.
 
 ## Review of 2026-11-26
 

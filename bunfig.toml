@@ -15,3 +15,23 @@ preload = ["bun-plugin-vue3", "./scripts/test-dom.ts"]
 # test-dom.ts is global rather than imported per file because @testing-library binds `screen` to
 # `document.body` when its module is evaluated, and a `bun test` without `--parallel` runs every file
 # in one process — a per-file import loses that race. It puts Bun's fetch back after registering happy-dom; see the file.
+
+# Biome lints; `bun lint` adds only the promise rules, which need types. Everything Bun turns on by default is off.
+[lint]
+typeAware = true
+
+[lint.rules]
+"eslint/*" = "off"
+"@typescript-eslint/*" = "off"
+"react/*" = "off"
+"react-hooks/*" = "off"
+"bun:test/*" = "off"
+"@typescript-eslint/no-floating-promises" = "error"
+"@typescript-eslint/no-misused-promises" = "error"
+"@typescript-eslint/await-thenable" = "error"
+"bun:test/valid-expect" = "error"
+
+# A test hands async handlers to `createServer` and `request` as a host would.
+[[lint.overrides]]
+files = ["*.test.ts", "*.test.tsx"]
+rules = { "@typescript-eslint/no-misused-promises" = "off" }

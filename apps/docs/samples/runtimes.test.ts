@@ -47,7 +47,7 @@ describe('bun', () => {
       fetch: (request, server) => Response.json(bunContext(server)(request))
     })
     const context = await (await fetch(seen.url)).json()
-    seen.stop()
+    await seen.stop()
     expect(context.clientIp).toBeOneOf(['127.0.0.1', '::1', '::ffff:127.0.0.1'])
     expect(context.clientCertificate).toBeUndefined()
   })

@@ -132,8 +132,7 @@ describe('reloadingKeyStore', () => {
       throw new Error('down')
     }
     const store = reloadingKeyStore(() => load())
-    expect(store.list()).rejects.toThrow('down')
-    await Promise.resolve(store.list()).catch(() => undefined)
+    await expect(store.list()).rejects.toThrow('down')
     load = async () => [rs256]
     expect(await store.list()).toEqual([rs256])
   })
@@ -211,6 +210,6 @@ describe('externalKey', () => {
     expect((await externalKey(options)).kid).toHaveLength(43)
     const named = await externalKey({ ...options, kid: 'alias/oidc' })
     expect(named.publicJwk).toMatchObject({ kid: 'alias/oidc', alg: 'ES256', use: 'sig', kty: 'EC' })
-    expect(named.sign(new Uint8Array(1))).rejects.toThrow('neither DER')
+    await expect(named.sign(new Uint8Array(1))).rejects.toThrow('neither DER')
   })
 })

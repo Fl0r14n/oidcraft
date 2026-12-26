@@ -84,7 +84,7 @@ bun run dev:server
 bun run dev:client
 bun run typecheck        # bun check everywhere; it runs a package's `check` script when there is one
 bun run test
-bun run lint             # biome check .
+bun run lint             # biome check ., then bun lint for the promise rules (bunfig.toml); it needs a build
 bun run format           # biome check --write .
 bun run conformance      # OpenID Foundation suite against apps/demo-server
 bun run smoke            # the demo apps clicked through in a headless browser (Bun.WebView); a Chromium

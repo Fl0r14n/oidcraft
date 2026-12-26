@@ -16,7 +16,7 @@
     "conformance": "bun run ./scripts/conformance.ts",
     "smoke": "bun run ./scripts/smoke.ts",
     "bench": "bun scripts/bench.ts",
-    "lint": "biome check .",
+    "lint": "biome check . && bun lint --no-script",
     "format": "biome check --write .",
     "db:up": "docker compose up -d postgres",
     "db:down": "docker compose down",

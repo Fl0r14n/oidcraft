@@ -34,12 +34,12 @@ if (form && field && passkeysAvailable()) {
   }
 
   form.hidden = false
-  button?.addEventListener('click', () =>
+  button?.addEventListener('click', () => {
     signIn().catch((error: unknown) => {
       if (error instanceof DOMException && error.name === 'AbortError') return
       if (status) status.hidden = false
     })
-  )
+  })
   if (form.dataset.autofill !== undefined) {
     autofillAvailable()
       .then(available => (available ? signIn('conditional') : undefined))

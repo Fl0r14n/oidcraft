@@ -21,7 +21,7 @@ describe.each([true, false])('an app page, development %p', development => {
     })
 
   test.each(['/account', '/account/callback?code=x'])('%s comes unframeable and under the policy', async path => {
-    await using server = serve()
+    using server = serve()
     const response = await fetch(new URL(path, server.url))
     expect(response.status).toBe(200)
     expect(response.headers.get('content-type')).toContain('text/html')
@@ -35,7 +35,7 @@ describe.each([true, false])('an app page, development %p', development => {
   })
 
   test('its script is served from the same origin', async () => {
-    await using server = serve()
+    using server = serve()
     const html = await (await fetch(new URL('/account', server.url))).text()
     const src = html.match(/<script[^>]* src="([^"]+)"/)?.[1] as string
     expect((await fetch(new URL(src, server.url))).status).toBe(200)

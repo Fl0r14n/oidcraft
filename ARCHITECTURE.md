@@ -1006,8 +1006,9 @@ silently when missing (§1.1).
 ## 10. Testing
 
 The gate is `.github/workflows/ci.yml` on every push and pull request: `biome ci`, then `build`
-(which runs `verify-entries`), then `typecheck`, then `bun test --parallel` — locally, `bun run verify`. Build
-precedes typecheck because the apps resolve `@oidcraft/provider` through its exports map into
+(which runs `verify-entries`), then `typecheck`, then `bun lint`, then `bun test --parallel` — locally, `bun run verify`.
+`bun lint` runs only the promise rules, a dropped `await` being a check that never ran; `bunfig.toml` names them,
+and it reads no `.vue` file. Build precedes both because the apps resolve `@oidcraft/provider` through its exports map into
 `dist/`, which a fresh clone lacks.
 
 - **Adapter conformance** — `adapterConformance(create, { implements })`, the published

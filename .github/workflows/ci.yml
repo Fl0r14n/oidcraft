@@ -65,6 +65,8 @@ jobs:
       # exists. It also runs each package's verify-entries, which catches an import leaking across a package.
       - run: bun run build
       - run: bun run typecheck
+      # The promise rules, which read types from the built packages
+      - run: bun lint --no-script
       - run: bun test --parallel
       # Everything above runs on Bun; this loads every entry on the oldest Node engines claims, 24.7
       # (FR-R3). 0.1.0 claimed Node 22 while an entry needed a node:crypto export from 24.7.

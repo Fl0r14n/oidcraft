@@ -26,7 +26,7 @@ export type ReloadingKeyStoreOptions = {
   /** How long a set is served before it is read again, 60 seconds unless said: how soon a rotation, or a leaked key's removal, takes hold. */
   every?: Seconds
   /** A read that failed, or took over two seconds. The keys last read stay in use, so without this a removal that never arrived goes unnoticed. */
-  onError?: (error: unknown) => void
+  onError?: (error: unknown) => void | Promise<void>
 }
 
 /** How long a caller waits for a read while there are keys to go on with. */

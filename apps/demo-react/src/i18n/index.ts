@@ -10,7 +10,7 @@ export { de, en }
  * SSR. `{0}` interpolation matches the OAuth component's length messages. */
 export const createI18n = (locale = 'en'): i18n => {
   const instance = createInstance()
-  instance.use(initReactI18next).init({
+  void instance.use(initReactI18next).init({
     lng: locale,
     fallbackLng: 'en',
     resources: {

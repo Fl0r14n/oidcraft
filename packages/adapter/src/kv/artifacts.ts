@@ -38,10 +38,9 @@ export const createArtifactStore = ({ records, pointers }: Access): ArtifactStor
   }
 
   const find = async (kind: ArtifactKind, id: string) => {
-    const artifact = await findLive(kind, id)
+    const [artifact, at] = await Promise.all([findLive(kind, id), consumedAt(kind, id)])
     if (!artifact) return undefined
     const { consumedAt: _, ...rest } = artifact
-    const at = await consumedAt(kind, id)
     return at === undefined ? rest : { ...rest, consumedAt: at }
   }
 
@@ -63,7 +62,8 @@ export const createArtifactStore = ({ records, pointers }: Access): ArtifactStor
       const { consumedAt: _, ...stored } = artifact
       const ttl = secondsUntil(artifact.expiresAt)
       await records.upsert(artifactKey(artifact.kind, artifact.id), stored, ttl)
-      for (const key of indexesOf(artifact)) await pointers.upsert(key, '', ttl)
+      // After the record, never beside it: a listing that finds an entry without its record removes the entry (NFR-P1).
+      await Promise.all(indexesOf(artifact).map(key => pointers.upsert(key, '', ttl)))
     },
 
     async consume(kind, id) {

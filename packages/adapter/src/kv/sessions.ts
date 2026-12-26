@@ -25,9 +25,8 @@ export const createSessionStore = ({ records, pointers, locked }: Access): Requi
   }
 
   const find = async (id: string) => {
-    const session = await findLive(id)
+    const [session, added] = await Promise.all([findLive(id), Array.fromAsync(pointers.scan(addedClients(id)), ({ rest }) => rest)])
     if (!session) return undefined
-    const added = await Array.fromAsync(pointers.scan(addedClients(id)), ({ rest }) => rest)
     return { ...session, clients: [...new Set([...session.clients, ...added])] }
   }
 

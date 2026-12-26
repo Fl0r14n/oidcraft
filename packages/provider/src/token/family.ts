@@ -26,8 +26,11 @@ export const revokeFamily = async (config: ResolvedConfig, artifact: Pick<Artifa
  * what was just written too. Either this sees its mark, or its sweep, which follows the mark, saw the write.
  */
 export const assertFamilyLive = async (config: ResolvedConfig, familyId: string, grantId: string) => {
-  const revoked = await readArtifact(config.adapter.artifacts, 'revoked_family', familyId)
-  if (!revoked && (await config.adapter.grants.find(grantId))) return
+  const [revoked, grant] = await Promise.all([
+    readArtifact(config.adapter.artifacts, 'revoked_family', familyId),
+    config.adapter.grants.find(grantId)
+  ])
+  if (!revoked && grant) return
   await config.adapter.artifacts.destroyBy('familyId', familyId)
   throw new OAuthError('invalid_grant', { description: 'this authorization was revoked while it was being used', spec: 'RFC 9700 §4.14.2' })
 }

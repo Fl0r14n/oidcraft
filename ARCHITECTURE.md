@@ -1030,6 +1030,13 @@ precedes typecheck because the apps resolve `@oidcraft/provider` through its exp
   catches a page that bundles but does not work, which `verify` cannot see. It needs the packages
   built and a Chromium-family browser (`BUN_CHROME_PATH` when Bun does not find one).
 
+**`bun run bench` measures, and gates nothing.** It drives the token flows through the provider over the
+memory, Postgres and Redis adapters (`POSTGRES_URL`, `REDIS_URL`; `BENCH_ONLY` picks, `BENCH_ROWS` stores that many artifacts
+first, `BENCH_CALLS=1` lists each flow's storage calls). Requests per second are this machine's; what carries
+over is the round trips, and how many wait _in a row_, since a network multiplies those. Calls that do not
+depend on each other run together; what has to stay in order is a spend before the writes it pays
+for (NFR-D7), and `assertFamilyLive` after the last of them (FR-T3).
+
 ## 11. Publishing
 
 Eleven packages, `@oidcraft/*` (§2.1), each built by `tsdown` to ESM with `.d.mts` types and published

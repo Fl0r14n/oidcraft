@@ -15,6 +15,7 @@
     "test": "bun test --parallel",
     "conformance": "bun run ./scripts/conformance.ts",
     "smoke": "bun run ./scripts/smoke.ts",
+    "bench": "bun scripts/bench.ts",
     "lint": "biome check .",
     "format": "biome check --write .",
     "db:up": "docker compose up -d postgres",

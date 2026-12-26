@@ -84,6 +84,13 @@ in the `claims` parameter (FR-C22) refuses a login that reports less, but nothin
   below); then both deployments run on it for a few weeks, the provider is load-tested, and
   the storage packages follow.
 
+- **Performance, measured 2026-12-26 with `bun run bench`, one process, 32 at once.** Storage trips in a row, before and after
+  running together what does not depend on each other: refresh 13 to 7 on Postgres and 26 to 11 on Redis; authorization and
+  code 19 to 14, and 45 to 23. A million stored artifacts cost Postgres 10 to 25 %, so the indexes hold (NFR-P1);
+  half a million cost Redis up to 40 % where a flow writes, and reads little, which is not yet explained. RS256 ID tokens cost three times the CPU of ES256 ones over a whole refresh (1.13 ms against 0.36), on worker threads,
+  so 16 cores hide it (8 % fewer a second) and a small container would not. Not measured: a real network, several processes,
+  or HTTP in front. The memory store scans all it holds, which a sign-out shows; it is for development only (FR-A4).
+
 - **Account deletion, keys that sign elsewhere and a smaller adapter: what the next release has to say.** Built 2026-12-26.
   - `ArtifactStore` has `destroyBy(key, id)` and `listBy(key, id, kind)`, both required, in place of `destroyByGrantId`,
     `destroyByFamilyId`, `destroyByClientId` and the optional `listByGrantId`; `key` is also `accountId` now (FR-T7). An

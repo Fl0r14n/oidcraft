@@ -83,47 +83,23 @@ export const issueTokens = async (
     ? await mintIdToken(config, { client, session, subject, nonce, accessToken, claims: released })
     : undefined
 
-  await spend?.()
-  // FR-C11: logout notifies the session's clients, so each one signed in is listed; addClient never revives an ended session.
-  if (!session.clients.includes(client.clientId)) await config.adapter.sessions.addClient(session.id, client.clientId)
-  await access.store()
-
-  const publicClient = client.tokenEndpointAuthMethod === 'none'
-  const refreshCnf = publicClient ? confirmationOf(binding) : undefined
-  let refreshToken: string | undefined
   const offline = refreshScopes.includes('offline_access')
   // Only for a client registered for the grant: a refresh token nobody asked for is a credential nobody guards.
-  if (keepRefreshToken) refreshToken = keepRefreshToken
-  else if ((offline || sessionBound) && client.grantTypes.includes('refresh_token')) {
-    refreshToken = randomString()
-    const now = Date.now()
-    const { expiresAt: familyEnd } = family ?? { expiresAt: now + config.ttl.refreshTokenFamily * 1000 }
-    const sessionEnd = offline ? familyEnd : session.expiresAt
-    await writeArtifact(config.adapter.artifacts, {
-      id: refreshToken,
-      kind: 'refresh_token',
-      clientId: client.clientId,
-      accountId: session.accountId,
-      grantId: grant.id,
-      familyId,
-      // Kept across rotation; only a public client's is bound, as authentication holds a confidential one (RFC 9449 §5, RFC 8705 §4).
-      payload: {
-        iat: Math.floor(now / 1000),
-        scopes: refreshScopes,
-        sessionId: session.id,
-        // FR-T6: offline_access carries the sign-in it rests on; without it the token dies with the session.
-        ...(offline ? { signIn: snapshotOf(session) } : { sessionBound: true }),
-        family: { expiresAt: familyEnd },
-        ...(resources.length && { resources }),
-        ...(refreshCnf && { cnf: refreshCnf }),
-        ...(claims && { claims })
-      },
-      expiresAt: Math.min(now + config.ttl.refreshToken * 1000, familyEnd, sessionEnd)
-    })
-  }
+  const minted =
+    !keepRefreshToken && (offline || sessionBound) && client.grantTypes.includes('refresh_token')
+      ? refreshTokenFor(config, client, grant, session, { familyId, scopes: refreshScopes, offline, family, resources, binding, claims })
+      : undefined
+  const refreshToken = keepRefreshToken ?? minted?.id
 
-  // The access token's own write checked this already; the refresh token was written after it (RFC 9700 §4.14.2).
-  if (refreshToken && refreshToken !== keepRefreshToken) await assertFamilyLive(config, familyId, grant.id)
+  await spend?.()
+  await Promise.all([
+    // FR-C11: logout notifies the session's clients, so each one signed in is listed; addClient never revives an ended session.
+    session.clients.includes(client.clientId) ? undefined : config.adapter.sessions.addClient(session.id, client.clientId),
+    access.store(),
+    minted && writeArtifact(config.adapter.artifacts, minted)
+  ])
+  // After the last write, so a revocation that raced any of them is met here (FR-T3, FR-T7, RFC 9700 §4.14.2).
+  await assertFamilyLive(config, familyId, grant.id)
   return {
     access_token: accessToken,
     token_type: access.tokenType,
@@ -132,6 +108,48 @@ export const issueTokens = async (
     ...(authorizationDetails && { authorization_details: authorizationDetails }),
     ...(idToken && { id_token: idToken }),
     ...(refreshToken && { refresh_token: refreshToken })
+  }
+}
+
+const refreshTokenFor = (
+  config: ResolvedConfig,
+  client: Client,
+  grant: Grant,
+  session: Session,
+  issue: {
+    familyId: string
+    scopes: string[]
+    offline: boolean
+    family: Expiring | undefined
+    resources: string[]
+    binding: Binding
+    claims: RequestedClaims | undefined
+  }
+): Stored<'refresh_token'> => {
+  const now = Date.now()
+  const { offline, resources, claims } = issue
+  const { expiresAt: familyEnd } = issue.family ?? { expiresAt: now + config.ttl.refreshTokenFamily * 1000 }
+  // Kept across rotation; only a public client's is bound, as authentication holds a confidential one (RFC 9449 §5, RFC 8705 §4).
+  const cnf = client.tokenEndpointAuthMethod === 'none' ? confirmationOf(issue.binding) : undefined
+  return {
+    id: randomString(),
+    kind: 'refresh_token',
+    clientId: client.clientId,
+    accountId: session.accountId,
+    grantId: grant.id,
+    familyId: issue.familyId,
+    payload: {
+      iat: Math.floor(now / 1000),
+      scopes: issue.scopes,
+      sessionId: session.id,
+      // FR-T6: offline_access carries the sign-in it rests on; without it the token dies with the session.
+      ...(offline ? { signIn: snapshotOf(session) } : { sessionBound: true }),
+      family: { expiresAt: familyEnd },
+      ...(resources.length && { resources }),
+      ...(cnf && { cnf }),
+      ...(claims && { claims })
+    },
+    expiresAt: Math.min(now + config.ttl.refreshToken * 1000, familyEnd, offline ? familyEnd : session.expiresAt)
   }
 }
 
@@ -146,10 +164,12 @@ const snapshotOf = (session: Session): SignIn => ({
 
 // Offline access must not die with the browser session (OIDC Core §11); revoking the grant still ends it.
 export const loadGrantAndSignIn = async (config: ResolvedConfig, artifact: Stored<'refresh_token'>) => {
-  const grant = artifact.grantId ? await config.adapter.grants.find(artifact.grantId) : undefined
+  const [grant, live] = await Promise.all([
+    artifact.grantId ? config.adapter.grants.find(artifact.grantId) : undefined,
+    // A refresh is the session in use, so under an idle lifetime it keeps the session alive (FR-I10).
+    findLiveSession(config, artifact.payload.sessionId, { use: true })
+  ])
   if (!grant) throw new OAuthError('invalid_grant', { description: 'the grant behind this token no longer exists', spec: 'RFC 6749 §5.2' })
-  // A refresh is the session in use, so under an idle lifetime it keeps the session alive (FR-I10).
-  const live = await findLiveSession(config, artifact.payload.sessionId, { use: true })
   if (live) return { grant, session: live }
   const { signIn } = artifact.payload
   if (!signIn) throw new OAuthError('invalid_grant', { description: 'the session behind this token has ended', spec: 'RFC 6749 §5.2' })
@@ -162,10 +182,11 @@ export const outlivedItsSession = async (config: ResolvedConfig, artifact: Store
   artifact.kind === 'refresh_token' && !artifact.payload.signIn && !(await findLiveSession(config, artifact.payload.sessionId))
 
 export const loadGrantAndSession = async (config: ResolvedConfig, artifact: Stored<'authorization_code'>) => {
-  const grant = artifact.grantId ? await config.adapter.grants.find(artifact.grantId) : undefined
+  const [grant, session] = await Promise.all([
+    artifact.grantId ? config.adapter.grants.find(artifact.grantId) : undefined,
+    findLiveSession(config, artifact.payload.sessionId)
+  ])
   if (!grant) throw new OAuthError('invalid_grant', { description: 'the grant behind this token no longer exists', spec: 'RFC 6749 §5.2' })
-
-  const session = await findLiveSession(config, artifact.payload.sessionId)
   if (!session) throw new OAuthError('invalid_grant', { description: 'the session behind this token has ended', spec: 'RFC 6749 §5.2' })
 
   return { grant, session }

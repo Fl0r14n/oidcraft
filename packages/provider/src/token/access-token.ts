@@ -126,17 +126,15 @@ export const prepareAccessToken = async (config: ResolvedConfig, request: Access
     token,
     tokenType: request.binding.jkt ? 'DPoP' : 'Bearer',
     expiresIn: Math.max(0, Math.floor((expiresAt - Date.now()) / 1000)),
-    async store() {
-      await writeArtifact(config.adapter.artifacts, artifact)
-      // After the write, so every grant type writing into a family meets a revocation that raced it (FR-T3, FR-T7).
-      if (request.familyId && request.grantId) await assertFamilyLive(config, request.familyId, request.grantId)
-    }
+    /** Whoever stores a token into a family calls `assertFamilyLive` after it, to meet a revocation that raced it (FR-T3, FR-T7). */
+    store: () => writeArtifact(config.adapter.artifacts, artifact)
   }
 }
 
 export const issueAccessToken = async (config: ResolvedConfig, request: AccessTokenRequest) => {
   const access = await prepareAccessToken(config, request)
   await access.store()
+  if (request.familyId && request.grantId) await assertFamilyLive(config, request.familyId, request.grantId)
   return access
 }
 

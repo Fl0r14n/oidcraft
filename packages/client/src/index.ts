@@ -1,5 +1,6 @@
 // The stateful client half the framework bindings share; nothing here may import a framework.
 export { type ConfigContext, createConfig } from './config'
+export { createDpop, type DpopContext, DpopUnavailableError } from './dpop'
 export { createFetch, type FetchContext } from './fetch'
 export { createFlows, type FlowsContext } from './flows'
 export { createOAuthForm, type OAuthFormController, type OAuthFormHost, type OAuthFormOptions } from './form'

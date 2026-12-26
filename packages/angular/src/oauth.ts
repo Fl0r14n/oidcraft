@@ -8,7 +8,7 @@ import {
   type Signal
 } from '@angular/core'
 import { createOAuth, type OAuthConfig, tokenState } from '@oidcraft/client'
-import type { OAuthFetch, OAuthStatus, OAuthToken, OAuthType, OAuthTypeConfig, UserInfo } from '@oidcraft/core'
+import type { DpopAnswer, OAuthFetch, OAuthStatus, OAuthToken, OAuthType, OAuthTypeConfig, UserInfo } from '@oidcraft/core'
 import { storeSignal, writableStoreSignal } from './signals'
 
 export const OAUTH_CONFIG = new InjectionToken<OAuthConfig>('OAUTH_CONFIG', { providedIn: 'root', factory: () => ({}) })
@@ -34,7 +34,12 @@ export interface NgxOAuth {
   setStorageKey: (key: string) => void
   ignorePath: (pattern: RegExp) => void
   fetch: OAuthFetch
-  authHeaders: (url?: string) => Promise<Record<string, string>>
+  /** the headers a request to `url` carries; a DPoP proof covers the method too, so name it when it is not a GET (FR-L9) */
+  authHeaders: (url?: string, method?: string) => Promise<Record<string, string>>
+  /** a 401 at `url`: ends the token when it went there, keeping only the body's error (FR-L6) */
+  onUnauthorized: (url: string | undefined, body: unknown, headers?: DpopAnswer['headers']) => void
+  /** whether to send the request to `url` again, with new headers: its DPoP proof was refused for a nonce or for the clock (FR-L9) */
+  needsNewProof: (url: string | undefined, answer: DpopAnswer) => boolean
   login: ReturnType<typeof createOAuth>['login']
   logout: ReturnType<typeof createOAuth>['logout']
   oauthCallback: (url?: string | URL) => Promise<void>
@@ -77,6 +82,8 @@ export const createNgxOAuth = (cfg: OAuthConfig = {}): NgxOAuth => {
       ignorePath: core.ignorePath,
       fetch: core.fetch,
       authHeaders: core.authHeaders,
+      onUnauthorized: core.onUnauthorized,
+      needsNewProof: core.needsNewProof,
       login: core.login,
       logout: core.logout,
       oauthCallback: core.oauthCallback,

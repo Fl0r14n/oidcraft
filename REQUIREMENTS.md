@@ -719,6 +719,7 @@ injected into the page reads the refresh token. RFC 10017 (BCP 212) prefers a ba
 for applications handling personal data and finds `localStorage` no protection against injected
 script; what it asks of the server — refresh tokens rotated or sender-constrained, with an absolute
 and an idle lifetime that rotation never extends — this provider does (FR-T3, FR-T6).
+FR-L9 makes a token copied out of there useless.
 
 **FR-L5** — One refresh at a time, across tabs as within one. Two tabs presenting the same refresh
 token is a replay to a provider that rotates (FR-T3), and signs that browser out.
@@ -737,6 +738,22 @@ injection, so one instance per request is isolated under concurrent server rende
 **FR-L8** — A binding is a reactive view over `@oidcraft/client` and holds no protocol or state of
 its own: `@oidcraft/vue` as refs, `@oidcraft/react` through `useSyncExternalStore` with a server
 snapshot, `@oidcraft/angular` as signals. What one binding does, the others do.
+
+**FR-L9** — Tokens are bound to a key the browser holds (DPoP, RFC 9449), as `dpop` in the client's
+configuration says: `true` refuses a sign-in that does not end in a bound token, `false` never binds
+one, and left out it follows discovery's `dpop_signing_alg_values_supported`. Every API the token is
+sent to must accept DPoP too, which discovery cannot say: one that does not answers `401`, and that
+ends the session (FR-L6). The key is ES256, made for one sign-in, kept in IndexedDB and never
+exportable; it binds the authorization code as well (`dpop_jkt`). The stored token names its key, so
+several sessions on one origin, each under its own storage key, never share, use or delete one
+another's, and it is the token and not the setting that decides whether a request carries a proof.
+A session that began plain moves to a key at a refresh where the provider binds it, and stays plain
+where it does not; a bound one never turns plain, and one whose key is gone ends with
+`login_required`. A proof refused for its nonce, or for the browser's clock where the answer's `Date`
+can be read, is made again and the request repeated. No refused proof ends the session, whatever it was
+refused for, since it says nothing of the token; nor does a key store that fails, as opposed to one without
+the key. A script running in the page can still have the key sign: this stops a token being taken away, not
+used in place.
 
 ## 11. Non-functional
 

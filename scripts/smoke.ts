@@ -192,6 +192,26 @@ const signedIn = async (app: '/account' | '/admin', who: string) => {
   await noAlert()
 }
 
+/** FR-L9: left to discovery, the app's token is bound, to a key this browser keeps and cannot export. */
+const boundToKey = async () => {
+  const found = await view.evaluate(`(async () => {
+    const token = Object.values(localStorage).map(value => { try { return JSON.parse(value) } catch {} }).find(value => value?.access_token)
+    const database = await new Promise((resolve, reject) => {
+      const request = indexedDB.open('oidcraft')
+      request.onsuccess = () => resolve(request.result)
+      request.onerror = () => reject(request.error)
+    })
+    const record = await new Promise((resolve, reject) => {
+      const request = database.transaction('dpop-keys').objectStore('dpop-keys').get(token?.dpop_jkt ?? '')
+      request.onsuccess = () => resolve(request.result)
+      request.onerror = () => reject(request.error)
+    })
+    database.close()
+    return [token?.token_type, record?.keys.privateKey.extractable].join()
+  })()`)
+  if (found !== 'DPoP,false') throw new Error(`the token is not bound to a key kept unexportable: ${found}`)
+}
+
 const signOut = async (app: '/account' | '/admin') => {
   await press('#sign-out')
   await until('the sign-out to finish', async () => {
@@ -291,14 +311,35 @@ const steps: [string, () => Promise<void>][] = [
     }
   ],
   [
-    'the token alone does not add a passkey: the API refuses one without the password and code',
+    'a copied token is refused, and one with its proof still adds no passkey without the password and code',
     async () => {
-      const status = await view.evaluate(`(async () => {
-        const { access_token } = JSON.parse(localStorage.getItem('oidcraft.account'))
-        const asked = await fetch('/account/api/passkeys/options', { method: 'POST', headers: { authorization: 'Bearer ' + access_token }, body: '{}' })
-        return asked.status
+      const statuses = await view.evaluate(`(async () => {
+        const { access_token, dpop_jkt } = JSON.parse(localStorage.getItem('oidcraft.account'))
+        const url = location.origin + '/account/api/passkeys/options'
+        const ask = async headers => (await fetch(url, { method: 'POST', headers, body: '{}' })).status
+
+        const settled = request => new Promise((resolve, reject) => {
+          request.onsuccess = () => resolve(request.result)
+          request.onerror = () => reject(request.error)
+        })
+        const database = await settled(indexedDB.open('oidcraft'))
+        const { keys } = await settled(database.transaction('dpop-keys').objectStore('dpop-keys').get(dpop_jkt))
+        database.close()
+        const base64url = bytes => btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/[+]/g, '-').replace(/[/]/g, '_').replace(/=/g, '')
+        const encoded = value => base64url(new TextEncoder().encode(JSON.stringify(value)))
+        const { kty, crv, x, y } = await crypto.subtle.exportKey('jwk', keys.publicKey)
+        const ath = base64url(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(access_token)))
+        const claims = { jti: crypto.randomUUID(), htm: 'POST', htu: url, iat: Math.floor(Date.now() / 1000), ath }
+        const signed = encoded({ typ: 'dpop+jwt', alg: 'ES256', jwk: { kty, crv, x, y } }) + '.' + encoded(claims)
+        const signature = await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, keys.privateKey, new TextEncoder().encode(signed))
+
+        return [
+          await ask({ authorization: 'Bearer ' + access_token }),
+          await ask({ authorization: 'DPoP ' + access_token }),
+          await ask({ authorization: 'DPoP ' + access_token, dpop: signed + '.' + base64url(signature) })
+        ].join()
       })()`)
-      if (status !== 400) throw new Error(`registration options without proof answered ${status}`)
+      if (statuses !== '401,401,400') throw new Error(`a copied token twice, then one with its proof, answered ${statuses}`)
     }
   ],
   [
@@ -464,6 +505,7 @@ const steps: [string, () => Promise<void>][] = [
       await press('#sign-in')
       await signInWithPassword(ADMIN, ADMIN_PASSWORD)
       await signedIn('/admin', 'Ada Lovelace')
+      await boundToKey()
       await sees('demo-client')
       await noAlert()
       await signOut('/admin')

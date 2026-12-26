@@ -80,11 +80,16 @@ in the `claims` parameter (FR-C22) refuses a login that reports less, but nothin
   and with no `Grant` recorded, a password reset or `grants.revoke` does not reach the tokens, which
   live at most the access-token lifetime — `artifacts.destroyByAccountId` would close that.
 
-- **DPoP in `@oidcraft/client`, with a non-extractable key, waits for a deployment that needs it** (FR-L4, decided
-  2026-12-26). It makes a token copied out of `localStorage` useless elsewhere. It does not stop a script running in the
-  page, which can ask the key to sign, and it helps only where every API checks the proof. Until then: access tokens
-  live 15 minutes, refresh tokens rotate with reuse detected, and the security guide gives apps a content security
-  policy, which the demo's own apps run under. Sensitive data, a customer or an audit would bring it forward.
+- **DPoP in the client packages (FR-L9): what the next release has to say, and what it leaves out.** Built 2026-12-26.
+  - An app that leaves `dpop` out follows its provider. Where discovery publishes DPoP, updating the client binds tokens,
+    sessions already open included, at their next refresh; an API that knows only `Bearer` answers 401 and signs its users
+    out. So `client` and the bindings go out as a major, their notes opening with it: make every API accept DPoP, or set
+    `dpop: false`, before updating.
+  - A tab still running an older client cannot use a bound token and signs the browser out. An app avoids that by shipping
+    the new version with `dpop: false` first, and binding in a later release.
+  - An API that verifies JWT access tokens itself has nothing here to check a proof with: `verifyAccessToken` needs the
+    provider's configuration and storage. A stateless checker, taking the host's own replay store, is next.
+  - Release order: the provider's `Date` header reaches browsers (`cors.ts`) before clocks far off are corrected.
 
 - **Cursor registers without an `application_type` (FR-C9, S-15).** Captured 2026-12-16 from Cursor 3.34.23, which is
   now Grok Build, and its CLI: `https://www.cursor.com/agents/mcp/oauth/callback` beside
@@ -223,8 +228,7 @@ Reference deployment (`apps/demo-server/src`):
 - Q1 FR-C4: assertion `aud` is the issuer only (string or one-element array), no compatibility setting.
 - Q2 FR-I7: NIST rev 4; `minPasswordLength` defaults to 15, configurable; the 128 maximum also enforced at sign-in
   after the decoy hash; a `rejectPassword` hook for a blocklist.
-- Q3 FR-L4: name BCP 212 and what oidcraft meets of it. DPoP in `@oidcraft/client` was planned; since 2026-12-26 it waits
-  for a deployment that needs it (Open).
+- Q3 FR-L4: name BCP 212 and what oidcraft meets of it. DPoP in `@oidcraft/client` landed 2026-12-26 (FR-L9).
 - Q4 §1 Purpose: the screens are a reference deployment to copy, not a library feature. `@oidcraft/ui` stays private.
 - Q5 FR-C19: the owning client may introspect its token. FR-T1: ID token encryption (optional in OIDC Core §2) not implemented.
 - Q6 token exchange FR: refresh tokens only from their own client; bound tokens need their proof; scopes ⊆ subject ∩

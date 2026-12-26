@@ -1,19 +1,71 @@
+import { DPOP_RETRIES, type DpopAnswer } from '@oidcraft/core'
 import { createOAuth, type OAuth, type OAuthConfig } from '@oidcraft/vue'
-import axios, { type AxiosInstance, type CreateAxiosDefaults, type InternalAxiosRequestConfig } from 'axios'
+import axios, { type AxiosAdapter, type AxiosInstance, type CreateAxiosDefaults, type InternalAxiosRequestConfig } from 'axios'
 import { type App, hasInjectionContext, type InjectionKey, inject } from 'vue'
 
 // `@oidcraft/vue` by package name, never relatively: an inlined copy would carry a second `oauthKey`.
 
+const parsed = (data: unknown) => {
+  if (typeof data !== 'string') return data
+  try {
+    return JSON.parse(data)
+  } catch {
+    return undefined
+  }
+}
+
+const answerOf = (error: any): DpopAnswer => {
+  const { response, config } = error ?? {}
+  const proof = config?.headers?.get('DPoP')
+  return {
+    status: response?.status ?? 0,
+    headers: response?.headers ?? new Headers(),
+    body: parsed(response?.data),
+    proof: typeof proof === 'string' ? proof : undefined
+  }
+}
+
+const proving = new WeakSet<AxiosAdapter>()
+
+/**
+ * FR-L9: a request whose proof was refused is sent again beneath the interceptors, so each of them, the host's included, sees one
+ * answer. Older than axios 1.5 there is no way to name the adapter, and the refusal is passed on.
+ */
+const provingAdapter = (oauth: OAuth, chosen: InternalAxiosRequestConfig['adapter']) => {
+  if ((typeof chosen === 'function' && proving.has(chosen)) || !axios.getAdapter) return chosen
+  const adapter: AxiosAdapter = async config => {
+    const url = axios.getUri(config)
+    for (let attempt = 0; ; attempt++) {
+      try {
+        return await axios.getAdapter(chosen ?? axios.defaults.adapter, config)(config)
+      } catch (error) {
+        const spent = attempt === DPOP_RETRIES || config.data instanceof ReadableStream
+        if (spent || !oauth.needsNewProof(url, answerOf(error))) throw error
+        for (const [key, value] of Object.entries(await oauth.authHeaders(url, config.method))) {
+          config.headers.set(key, value)
+        }
+      }
+    }
+  }
+  proving.add(adapter)
+  return adapter
+}
+
 export const axiosInterceptors = (oauth: OAuth) => ({
   authorizationInterceptor: async (req: InternalAxiosRequestConfig) => {
     // the full URL, baseURL included: the token goes only where it is meant for (FR-L6)
-    for (const [key, value] of Object.entries(await oauth.authHeaders(axios.getUri(req)))) {
+    const headers = await oauth.authHeaders(axios.getUri(req), req.method)
+    for (const [key, value] of Object.entries(headers)) {
       req.headers.set(key, value)
     }
+    const adapter = headers.DPoP && provingAdapter(oauth, req.adapter)
+    if (adapter) req.adapter = adapter
     return req
   },
   unauthorizedInterceptor: (error: any) => {
-    if (401 === error?.response?.status) oauth.onUnauthorized(error.config && axios.getUri(error.config), error.response.data)
+    if (401 === error?.response?.status) {
+      oauth.onUnauthorized(error.config && axios.getUri(error.config), error.response.data, error.response.headers)
+    }
     return Promise.reject(error)
   }
 })

@@ -1,4 +1,5 @@
 import { authorizationUrl } from './authorization'
+import { DPOP_RETRIES, type DpopSigner } from './dpop'
 import { assertSecure } from './secure'
 import { type ClientCredentials, type OAuthFetch, type OAuthFunctions, OAuthType, type TokenAuthMethod } from './types'
 
@@ -42,6 +43,27 @@ const request = async (url: string, init?: RequestInit, fetchImpl: OAuthFetch = 
 const post = (url: string, fields: Record<string, string | undefined>, headers?: Record<string, string>) =>
   request(url, { method: 'POST', headers: { ...FORM_HEADERS, ...headers }, body: form(fields) })
 
+const signedPost = async (
+  url: string,
+  fields: Record<string, string | undefined>,
+  signer: DpopSigner,
+  headers?: Record<string, string>
+) => {
+  for (let attempt = 0; ; attempt++) {
+    const proof = await signer.proof({ method: 'POST', url })
+    let answer: { response: Response; body: any }
+    try {
+      const response = await fetch(url, { method: 'POST', headers: { ...FORM_HEADERS, ...headers, DPoP: proof }, body: form(fields) })
+      answer = { response, body: await response.json().catch(() => undefined) }
+    } catch {
+      return undefined
+    }
+    const { response, body } = answer
+    if (!signer.needsNewProof(url, { status: response.status, headers: response.headers, body, proof }) || attempt === DPOP_RETRIES)
+      return body
+  }
+}
+
 // assertSecure stays outside `request`'s catch, so a misconfigured scheme throws rather than becoming `undefined`.
 const authenticatedPost = (
   url: string,
@@ -53,6 +75,17 @@ const authenticatedPost = (
   return post(url, { ...auth, ...fields }, headers)
 }
 
+const tokenRequest = (
+  url: string,
+  fields: Record<string, string | undefined>,
+  config: (Credentials & { allowInsecure?: boolean; dpopSigner?: DpopSigner }) | undefined
+) => {
+  if (!config?.dpopSigner) return authenticatedPost(url, fields, config)
+  assertSecure(url, config.allowInsecure)
+  const { fields: auth, headers } = credentials(config)
+  return signedPost(url, { ...auth, ...fields }, config.dpopSigner, headers)
+}
+
 export const defaultOAuthFunctions: OAuthFunctions = {
   authorizationUrl,
 
@@ -60,7 +93,7 @@ export const defaultOAuthFunctions: OAuthFunctions = {
     const { tokenPath, scope } = config || {}
     const { refresh_token, type } = token || {}
     if (!refresh_token || !tokenPath) return token
-    const refreshed = await authenticatedPost(tokenPath, { grant_type: 'refresh_token', refresh_token, scope }, config)
+    const refreshed = await tokenRequest(tokenPath, { grant_type: 'refresh_token', refresh_token, scope }, config)
     return (refreshed && { ...refreshed, type }) || token
   },
 
@@ -85,11 +118,7 @@ export const defaultOAuthFunctions: OAuthFunctions = {
     if (!code) return token
     // Nowhere to exchange it: reported as no answer, never the redirect's own parameters taken for one (FR-L2).
     if (!tokenPath) return undefined
-    const exchanged = await authenticatedPost(
-      tokenPath,
-      { code, redirect_uri, grant_type: 'authorization_code', scope, code_verifier },
-      config
-    )
+    const exchanged = await tokenRequest(tokenPath, { code, redirect_uri, grant_type: 'authorization_code', scope, code_verifier }, config)
     // No answer is `undefined`, not the input echoed: the caller must tell an unreachable endpoint from a bad answer (FR-L2).
     return exchanged && { ...exchanged, type: OAuthType.AUTHORIZATION_CODE }
   },
@@ -97,7 +126,7 @@ export const defaultOAuthFunctions: OAuthFunctions = {
   clientCredentialLogin: async config => {
     const { tokenPath, scope } = config || {}
     if (!tokenPath) return undefined
-    const token = await authenticatedPost(tokenPath, { grant_type: OAuthType.CLIENT_CREDENTIAL, scope }, config)
+    const token = await tokenRequest(tokenPath, { grant_type: OAuthType.CLIENT_CREDENTIAL, scope }, config)
     return (token && { ...token, type: OAuthType.CLIENT_CREDENTIAL }) || undefined
   },
 
@@ -105,7 +134,7 @@ export const defaultOAuthFunctions: OAuthFunctions = {
     const { tokenPath, clientId, scope } = config || {}
     const { username, password } = parameters
     if (!tokenPath || !clientId) return undefined
-    const token = await authenticatedPost(tokenPath, { grant_type: OAuthType.RESOURCE, scope, username, password }, config)
+    const token = await tokenRequest(tokenPath, { grant_type: OAuthType.RESOURCE, scope, username, password }, config)
     return (token && { ...token, type: OAuthType.RESOURCE }) || undefined
   },
 

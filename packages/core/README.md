@@ -42,7 +42,7 @@ A callback that did not end in a token says which way it went, without a message
 `unreachable` is a token endpoint that did not answer, worth trying again. `undefined` means the URL
 was not a callback at all.
 
-`handoff` carries the `state`, `nonce`, PKCE verifier and `redirect_uri`, and nothing else. It is passed back in
+`handoff` carries the `state`, `nonce`, PKCE verifier and `redirect_uri`, the thumbprint of a DPoP key when there is one, and nothing else. It is passed back in
 rather than looked up, which is what makes `completeAuthorization` safe to run concurrently — a
 process-wide holder is another user's nonce.
 
@@ -62,6 +62,10 @@ Checked, without a flag to turn any of it off:
 | **`iss` on the authorization response**           | RFC 9207 §2.4, the mix-up defence. A provider that advertises `authorization_response_iss_parameter_supported` has promised to send it, so from that provider its absence is a failure too.                                                                                 |
 | **`state`, `nonce`, `aud` and `azp`**             | RFC 6749 §10.12 and OIDC Core §3.1.3.7, including the rule that more than one audience requires `azp`.                                                                                                                                                                      |
 | **The ID token's signature**                      | Against the provider's `jwks_uri`, with the algorithms its discovery advertises, and `iss`, `sub`, `aud`, `exp` and `iat` required. With no keys, issuer or audience known, the token is refused, not decoded. `strict: false` is the explicit way to decode one unchecked. |
+
+DPoP is there for a caller that keeps a key: `generateDpopKeys`, `createDpopProof`, and `dpopSigner` in the
+configuration, which token requests then prove possession through. `@oidcraft/client` does the keeping; here,
+`dpop: true` without a signer is a sign-in refused.
 
 Left to you, deliberately: where the handoff is stored, when to refresh, and what a token means to
 your application. None of those have one right answer, and a library that picks one stops being

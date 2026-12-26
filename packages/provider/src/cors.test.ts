@@ -40,6 +40,7 @@ describe('CORS', () => {
     expect(mine.status).toBe(400)
     expect(mine.headers.get('access-control-allow-origin')).toBe(RP)
     expect(mine.headers.get('access-control-expose-headers')).toContain('dpop-nonce')
+    expect(mine.headers.get('access-control-expose-headers')).toContain('date')
 
     const theirs = await token(provider, 'https://evil.example')
     expect(theirs.headers.get('access-control-allow-origin')).toBeNull()

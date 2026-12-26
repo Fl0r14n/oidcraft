@@ -1,6 +1,18 @@
 export { authorizationUrl } from './authorization'
 export { applyDiscovery, createDiscovery, IssuerMismatchError, needsDiscovery } from './discovery'
 export {
+  createDpopProof,
+  DPOP_ALG,
+  DPOP_RETRIES,
+  type DpopAnswer,
+  type DpopKeys,
+  type DpopProofRequest,
+  type DpopSigner,
+  dpopThumbprint,
+  generateDpopKeys,
+  isDpopToken
+} from './dpop'
+export {
   type AuthorizationOptions,
   type AuthorizationResult,
   beginAuthorization,

@@ -1,3 +1,5 @@
+import type { DpopSigner } from './dpop'
+
 /**
  * An instant, as milliseconds since the Unix epoch: what `Date.now()` answers and every store keeps, so it passes through
  * SQL, JSON and the browser unconverted. A protocol field keeps its claim's NumericDate seconds (RFC 7519 §2), at the wire.
@@ -44,6 +46,8 @@ export type ClientCredentialConfig = ClientCredentials & {
   userPath?: string
   introspectionPath?: string
   tokenEndpointAuthMethod?: TokenAuthMethod
+  /** Signs a DPoP proof for the token endpoint; `@oidcraft/client` sets it, from `dpop`, on each call it makes (FR-L9). */
+  dpopSigner?: DpopSigner
   /** Development only: permits `http` endpoints, which are otherwise refused. */
   allowInsecure?: boolean
 }
@@ -86,6 +90,13 @@ export type OpenIdConfig = AuthorizationCodePKCEConfig & {
   issuerParameter?: boolean
   /** The algorithms an ID token may be signed with. Set by discovery. */
   idTokenSigningAlgs?: string[]
+  /**
+   * Bind tokens to a key only this browser holds (RFC 9449). `true` refuses a sign-in without it, `false` never does it, and
+   * left out it follows what discovery publishes; every API the token is sent to must then accept DPoP (FR-L9).
+   */
+  dpop?: boolean
+  /** The algorithms a DPoP proof may be signed with; empty when the provider publishes none. Set by discovery. */
+  dpopSigningAlgs?: string[]
 }
 
 export type ResourceOwnerParameters = {
@@ -134,6 +145,8 @@ export type OAuthToken<TExtra = unknown> = {
   nonce?: string
   type?: OAuthType
   code?: string
+  /** The thumbprint of the key the token is bound to, when it is (FR-L9). */
+  dpop_jkt?: string
 
   [x: string]: any
 } & Partial<Expiring> &
@@ -145,6 +158,7 @@ export type AuthorizationHandoff = {
   state?: string
   nonce?: string
   code_verifier?: string
+  dpop_jkt?: string
 }
 
 export type AuthorizationRequest = {
@@ -174,6 +188,7 @@ export type OpenIdConfiguration = {
   code_challenge_methods_supported?: string[]
   authorization_response_iss_parameter_supported?: boolean
   id_token_signing_alg_values_supported?: string[]
+  dpop_signing_alg_values_supported?: string[]
 
   [x: string]: any
 }

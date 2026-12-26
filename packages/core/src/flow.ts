@@ -1,3 +1,4 @@
+import { isDpopToken } from './dpop'
 import { resolveOAuthFunctions } from './functions'
 import { createIdTokenVerifier, type IdTokenClaims, type IdTokenVerifier } from './jwt'
 import { parseRedirectParameters, type RedirectSource } from './redirect'
@@ -110,5 +111,7 @@ export const completeAuthorization = async (
   if (!exchanged) return { ok: false, reason: 'unreachable' }
   if (exchanged.error) return refused(exchanged)
   if (!exchanged.access_token) return invalid('token', 'The token endpoint answered without an access_token')
+  // FR-L9: asked for and not given, it is refused rather than served a token anyone could use.
+  if (config?.dpop && !isDpopToken(exchanged)) return invalid('token', 'The token endpoint answered with a token not bound by DPoP')
   return checkIdToken(exchanged, handoff, verify)
 }

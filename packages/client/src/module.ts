@@ -1,5 +1,6 @@
 import { defaultOAuthFunctions } from '@oidcraft/core'
 import { createConfig } from './config'
+import { createDpop } from './dpop'
 import { createFetch } from './fetch'
 import { createFlows } from './flows'
 import { createJwt } from './jwt'
@@ -13,9 +14,10 @@ export const createOAuth = (cfg?: OAuthConfig) => {
   const configContext = createConfig(cfg)
   const functions = { ...defaultOAuthFunctions, ...cfg?.functions }
   const jwt = createJwt(configContext)
-  const tokenContext = createToken(configContext, functions, cfg?.discovery)
-  const fetchContext = createFetch(configContext, tokenContext)
-  const flows = createFlows(configContext, tokenContext, functions, jwt)
+  const dpop = createDpop(configContext)
+  const tokenContext = createToken(configContext, functions, dpop, cfg?.discovery)
+  const fetchContext = createFetch(configContext, tokenContext, dpop)
+  const flows = createFlows(configContext, tokenContext, functions, jwt, dpop)
   const userContext = createUser(configContext, tokenContext, fetchContext, functions, jwt)
 
   // not spread: two contexts carry their own `start`/`dispose`, and a spread would let the last one win
@@ -67,7 +69,8 @@ export const createOAuth = (cfg?: OAuthConfig) => {
     jwt,
     fetch: fetchContext.oauthFetch,
     authHeaders: fetchContext.authHeaders,
-    onUnauthorized: fetchContext.onUnauthorized
+    onUnauthorized: fetchContext.onUnauthorized,
+    needsNewProof: fetchContext.needsNewProof
   }
 
   if (cfg?.autoStart !== false) {

@@ -12,7 +12,8 @@ const clientRoutes = (config: ResolvedConfig) => [
   config.routes.introspection
 ]
 
-const EXPOSED = 'www-authenticate, dpop-nonce'
+/** `date` is how a browser whose clock is wrong learns to date a DPoP proof this provider accepts (FR-L9). */
+const EXPOSED = 'www-authenticate, dpop-nonce, date'
 
 // Set as soon as the handler finds the client, so an error thrown afterwards is still readable by that client's pages.
 export type Caller = { client?: Client }

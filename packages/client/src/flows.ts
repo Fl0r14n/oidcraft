@@ -1,6 +1,7 @@
 import type {
   AuthorizationCodeParameters,
   ClientCredentialConfig,
+  DpopSigner,
   OAuthFunctions,
   OAuthParameters,
   OpenIdConfig,
@@ -13,10 +14,12 @@ import {
   assertSecure,
   beginAuthorization,
   completeAuthorization,
+  isDpopToken,
   type OAuthToken,
   parseRedirectParameters
 } from '@oidcraft/core'
 import type { ConfigContext } from './config'
+import { type DpopContext, DpopUnavailableError, UNBOUND } from './dpop'
 import type { Jwt } from './jwt'
 import { browserStorage } from './storage'
 import { createStore } from './store'
@@ -61,7 +64,8 @@ export const createFlows = (
   { config, storageKey }: Pick<ConfigContext, 'config' | 'storageKey'>,
   { token, setToken, autoconfigOauth }: Pick<TokenContext, 'token' | 'setToken' | 'autoconfigOauth'>,
   functions: OAuthFunctions,
-  jwt: Jwt
+  jwt: Jwt,
+  dpop: DpopContext
 ) => {
   // FR-L4: keyed by its state, never in the shared token, where starting a sign-in signed the other tabs out; any tab may finish it.
   const handoffPrefix = () => `${storageKey()}.handoff.`
@@ -109,7 +113,12 @@ export const createFlows = (
         'cannot start the authorization flow: no authorizePath. Set it, or set issuerPath so autoconfigOauth() can discover it — and check that the discovery request succeeded.'
       )
     }
-    const { url, handoff } = await beginAuthorization(config(), parameters, { functions })
+    const exchangesCode = parameters.responseType.split(' ').includes('code')
+    if (!exchangesCode && (config() as OpenIdConfig).dpop) {
+      throw new DpopUnavailableError(`response_type ${parameters.responseType} returns its token without a token request to prove a key at`)
+    }
+    const signer = exchangesCode ? await dpop.newSigner() : undefined
+    const { url, handoff } = await beginAuthorization(dpop.withSigner(signer), parameters, { functions })
     saveHandoff(handoff)
     // a dead session's error is not carried into the new attempt; a live session stays until the callback replaces it
     if (token().error) setToken({})
@@ -119,10 +128,24 @@ export const createFlows = (
     return url
   }
 
+  /** FR-L9: a grant answered here is held to `dpop: true` as a callback's is by the core. */
+  const granted = (answer: OAuthToken | undefined, signer: DpopSigner | undefined): OAuthToken => {
+    if (!answer) return {}
+    if (answer.access_token && (config() as OpenIdConfig).dpop && !isDpopToken(answer)) {
+      return UNBOUND
+    }
+    return dpop.bindToken(answer, signer)
+  }
+
   const login = async (parameters?: OAuthParameters, { redirect = true }: RedirectOptions = {}) => {
     await autoconfigOauth()
     if (parameters && (parameters as ResourceOwnerParameters).password) {
-      setToken((await functions.resourceOwnerLogin(parameters as ResourceOwnerParameters, config() as ResourceOwnerConfig)) || {})
+      const signer = await dpop.newSigner()
+      const answer = await functions.resourceOwnerLogin(
+        parameters as ResourceOwnerParameters,
+        dpop.withSigner(signer) as ResourceOwnerConfig
+      )
+      setToken(granted(answer, signer))
     } else if (
       parameters &&
       (parameters as AuthorizationCodeParameters).redirectUri &&
@@ -130,8 +153,15 @@ export const createFlows = (
     ) {
       return await toAuthorizationUrl(parameters as AuthorizationCodeParameters, redirect)
     } else {
-      setToken((await functions.clientCredentialLogin(config() as ClientCredentialConfig)) || {})
+      const signer = await dpop.newSigner()
+      setToken(granted(await functions.clientCredentialLogin(dpop.withSigner(signer) as ClientCredentialConfig), signer))
     }
+  }
+
+  const endSession = () => {
+    const { dpop_jkt } = token()
+    setToken({})
+    void dpop.forget(dpop_jkt)
   }
 
   const logout = async (logoutRedirectUri?: string, logoutState?: string, { redirect = true }: RedirectOptions = {}) => {
@@ -147,7 +177,7 @@ export const createFlows = (
       if (logoutState) params.set('state', logoutState)
       // revoked first, as ending the session leaves an offline refresh token working; a failing revocation never blocks sign-out
       await settledWithin(REVOCATION_PATIENCE, () => functions.revoke(token(), config()))
-      setToken({})
+      endSession()
       const url = `${logoutPath}${logoutPath.includes('?') ? '&' : '?'}${params}`
       if (redirect) {
         globalThis.location?.replace(url)
@@ -156,7 +186,7 @@ export const createFlows = (
     }
     // a revocation that hangs or fails never keeps the person signed in
     await settledWithin(REVOCATION_PATIENCE, () => functions.revoke(token(), config()))
-    setToken({})
+    endSession()
     return undefined
   }
 
@@ -175,12 +205,14 @@ export const createFlows = (
     try {
       // an implicit callback after a reload still needs the discovered `jwks_uri` to verify its ID token
       await autoconfigOauth()
-      const result = await completeAuthorization(config(), source as never, takeHandoff(parameters.state), {
+      const handoff = takeHandoff(parameters.state)
+      const signer = handoff?.dpop_jkt ? await dpop.signerFor(handoff.dpop_jkt) : undefined
+      const result = await completeAuthorization(dpop.withSigner(signer), source as never, handoff, {
         functions,
         verifyIdToken: jwt
       })
       // A callback that failed, or that nobody started, never ends a live session: it is reported only to one with none.
-      if (result?.ok) setToken(result.token)
+      if (result?.ok) setToken(dpop.bindToken(result.token, signer))
       else if (result && !token()?.access_token) setToken(failureState(result))
     } finally {
       // after the exchange, not before: a live Location is read again inside it

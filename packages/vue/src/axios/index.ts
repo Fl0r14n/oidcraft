@@ -1,22 +1,40 @@
+import { DPOP_RETRIES } from '@oidcraft/core'
 import { createOAuth, type OAuth, type OAuthConfig } from '@oidcraft/vue'
 import axios, { type AxiosInstance, type CreateAxiosDefaults, type InternalAxiosRequestConfig } from 'axios'
 import { type App, hasInjectionContext, type InjectionKey, inject } from 'vue'
 
 // `@oidcraft/vue` by package name, never relatively: an inlined copy would carry a second `oauthKey`.
 
-export const axiosInterceptors = (oauth: OAuth) => ({
-  authorizationInterceptor: async (req: InternalAxiosRequestConfig) => {
+export const axiosInterceptors = (oauth: OAuth) => {
+  const authorizationInterceptor = async (req: InternalAxiosRequestConfig) => {
     // the full URL, baseURL included: the token goes only where it is meant for (FR-L6)
-    for (const [key, value] of Object.entries(await oauth.authHeaders(axios.getUri(req)))) {
+    for (const [key, value] of Object.entries(await oauth.authHeaders(axios.getUri(req), req.method))) {
       req.headers.set(key, value)
     }
     return req
-  },
-  unauthorizedInterceptor: (error: any) => {
-    if (401 === error?.response?.status) oauth.onUnauthorized(error.config && axios.getUri(error.config), error.response.data)
-    return Promise.reject(error)
   }
-})
+  return {
+    authorizationInterceptor,
+    unauthorizedInterceptor: async (error: any) => {
+      let failure = error
+      for (let attempt = 0; failure?.response?.status === 401; attempt++) {
+        const { config, response } = failure
+        const url = config && axios.getUri(config)
+        if (!config || !oauth.needsNewProof(url, { status: response.status, headers: response.headers, body: response.data })) {
+          oauth.onUnauthorized(url, response.data)
+          break
+        }
+        if (attempt === DPOP_RETRIES) break
+        try {
+          return await axios.request(await authorizationInterceptor(config))
+        } catch (again) {
+          failure = again
+        }
+      }
+      throw failure
+    }
+  }
+}
 
 /** A fresh axios instance with both interceptors attached; one per OAuth instance, never a shared default. */
 export const createAxiosClient = (oauth: OAuth, defaults?: CreateAxiosDefaults): AxiosInstance => {

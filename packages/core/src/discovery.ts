@@ -44,6 +44,8 @@ export const applyDiscovery = (config: Partial<OpenIdConfig> | undefined, discov
     ...(discovered.end_session_endpoint && { logoutPath: discovered.end_session_endpoint }),
     ...(discovered.jwks_uri && { jwksUri: discovered.jwks_uri }),
     ...(discovered.id_token_signing_alg_values_supported && { idTokenSigningAlgs: discovered.id_token_signing_alg_values_supported }),
+    // Empty, not absent: a document that says nothing of DPoP says the provider has none (FR-L9).
+    dpopSigningAlgs: discovered.dpop_signing_alg_values_supported ?? [],
     // RFC 9207: a provider that advertises it is a provider whose silence on `iss` is an error.
     ...(discovered.authorization_response_iss_parameter_supported !== undefined && {
       issuerParameter: discovered.authorization_response_iss_parameter_supported

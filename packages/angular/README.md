@@ -13,6 +13,7 @@ bootstrapApplication(App, {
   providers: [
     provideOAuthConfig({
       config: { issuerPath: 'https://accounts.google.com', clientId: '…', scope: 'openid email', pkce: true },
+      // tokens are DPoP-bound when the provider publishes it; `dpop: false` in `config` until your APIs accept that
       resourceOrigins: ['https://api.example.com'] // the access token goes to this page's origin, the provider's, and these only
     })
   ]

@@ -2,6 +2,8 @@ import {
   applyDiscovery,
   createDiscovery,
   type Discovery,
+  type DpopSigner,
+  isDpopToken,
   needsDiscovery,
   type OAuthFunctions,
   OAuthStatus,
@@ -10,6 +12,7 @@ import {
   type OpenIdConfig
 } from '@oidcraft/core'
 import type { ConfigContext } from './config'
+import { type DpopContext, LOST_KEY, UNBOUND } from './dpop'
 import { createStorageStore, readSlot, writeSlot } from './storage'
 import { watchStore } from './store'
 
@@ -74,6 +77,7 @@ export const tokenState = (token?: OAuthToken): TokenState => {
 export const createToken = (
   { configStore, config, setConfig, storageKey }: Pick<ConfigContext, 'configStore' | 'config' | 'setConfig' | 'storageKey'>,
   functions: OAuthFunctions,
+  dpop: DpopContext,
   discovery: Discovery = createDiscovery({ functions })
 ) => {
   const storage = createStorageStore<OAuthToken>(storageKey(), {}, fromStorage)
@@ -119,6 +123,14 @@ export const createToken = (
     return run
   }
 
+  const refreshWith = async (t: OAuthToken, signer: DpopSigner | undefined) => {
+    const refreshed = await functions.refresh(t, dpop.withSigner(signer))
+    // The proof was refused, not the token: a nonce that keeps changing is an outage, not the session's end.
+    if (refreshed?.error === 'use_dpop_nonce') return undefined
+    // FR-L9: a plain session moves to a key only where the provider lets it, and is refreshed as it was where it does not.
+    return signer && !t.dpop_jkt && refreshed?.error === 'invalid_dpop_proof' ? functions.refresh(t, config()) : refreshed
+  }
+
   const checkToken = () => {
     if (inFlight) return inFlight
     inFlight = (async () => {
@@ -133,7 +145,12 @@ export const createToken = (
         const t = token()
         if (!isExpiringToken(t)) return
         if ((await answeredWithin(REFRESH_PATIENCE, autoconfigOauth())) === ELAPSED) return
-        const request = functions.refresh(t, config())
+        const signer = t.dpop_jkt ? await dpop.signerFor(t.dpop_jkt) : t.refresh_token ? await dpop.newSigner(t) : undefined
+        if (t.dpop_jkt && !signer) {
+          if (storageKey() === key) setToken(LOST_KEY)
+          return
+        }
+        const request = refreshWith(t, signer)
         // The answer belongs to the slot it was asked for, rekeyed or not, and only while that slot still holds what was sent.
         const settle = (refreshed: OAuthToken | undefined) => {
           if (!refreshed || isExpiredToken(refreshed)) return
@@ -143,7 +160,9 @@ export const createToken = (
           if (current?.refresh_token !== t.refresh_token) return
           // FR-L5: stored even without an expiry; RFC 6749 §6 and OIDC Core §12.2 let it omit the refresh and ID tokens
           const kept = { ...(t.refresh_token && { refresh_token: t.refresh_token }), ...(t.id_token && { id_token: t.id_token }) }
-          const next = refreshed.error ? refreshed : withExpiry({ ...kept, ...refreshed })
+          // FR-L9: a bound session never turns plain; it ends, as its refresh token was just spent on the answer.
+          const unbound = !!t.dpop_jkt && !refreshed.error && !isDpopToken(refreshed)
+          const next = unbound ? UNBOUND : refreshed.error ? refreshed : withExpiry(dpop.bindToken({ ...kept, ...refreshed }, signer))
           if (storageKey() === key) setToken(next)
           else writeSlot(key, next)
         }

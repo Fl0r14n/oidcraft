@@ -1,6 +1,7 @@
 import type { RedirectOptions } from '@oidcraft/client'
 import { createOAuth as createCoreOAuth, isExpiredToken, type OAuthConfig, tokenState } from '@oidcraft/client'
 import type {
+  DpopAnswer,
   OAuthFetch,
   OAuthFunctions,
   OAuthParameters,
@@ -70,6 +71,7 @@ export const createOAuth = (cfg?: OAuthConfig): OAuth => {
       fetch: core.fetch,
       authHeaders: core.authHeaders,
       onUnauthorized: core.onUnauthorized,
+      needsNewProof: core.needsNewProof,
       token,
       user,
       state,
@@ -155,9 +157,12 @@ export interface OAuth {
   ignorePath: (pattern: RegExp) => void
   functions: OAuthFunctions
   fetch: OAuthFetch
-  authHeaders: (url?: string) => Promise<Record<string, string>>
+  /** the headers a request to `url` carries; a DPoP proof covers the method too, so name it when it is not a GET (FR-L9) */
+  authHeaders: (url?: string, method?: string) => Promise<Record<string, string>>
   /** a 401 at `url`: ends the token when it went there, keeping only the body's error (FR-L6) */
   onUnauthorized: (url: string | undefined, body: unknown) => void
+  /** a 401 at `url` that refused only the DPoP proof: send the request again, with new headers, instead of ending the token (FR-L9) */
+  needsNewProof: (url: string | undefined, answer: DpopAnswer) => boolean
   token: WritableComputedRef<OAuthToken>
   user: Ref<UserInfo | undefined>
   state: Ref<string | undefined>

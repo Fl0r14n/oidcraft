@@ -195,6 +195,14 @@ declarations makes a binding's dts emit fail with "cannot be named". The provide
 `sha256`, `randomString` and `constantTimeEquals` rather than its own; encoding is `jose`'s
 `base64url`.
 
+**DPoP is split the same way (FR-L9).** `core` makes a proof from a key it is handed (`dpop.ts`) and holds
+the code flow to `dpop: true`; it keeps no key, nonce or clock. `client` keeps them: `dpop-keys.ts` is the
+IndexedDB store, one record per sign-in under its thumbprint with the storage key it was made for, and
+`dpop.ts` decides whether to bind. The two meet in `dpopSigner`, set on the `config` that every function in
+`OAuthFunctions` already receives rather than passed as an argument of its own, so a host's wrapper around
+`refresh` that hands `config` on keeps the proof. Refused proofs are repeated in three places, one per
+transport: the token request in `core`, `oauth.fetch` in `client`, and each axios interceptor.
+
 ### 2.2 Entry invariants
 
 Each optional peer is confined to the one entry that owns it, which is what keeps it optional. Only

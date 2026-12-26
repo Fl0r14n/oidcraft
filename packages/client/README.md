@@ -31,6 +31,40 @@ and its 401 leaves the session alone. A 401 from where the token did go ends the
 body only `error` and `error_description` become the token state. An HTTP client of your own reports
 a 401 through `onUnauthorized(url, body)`, which applies the same rule; the axios interceptors do.
 
+## Tokens bound to this browser (DPoP)
+
+A token in `localStorage` can be copied. Bound to a key (RFC 9449), the copy is useless: every request
+carries a proof signed with a key that stays in this browser and that no script can export.
+
+| `dpop` in `config` |                                                                                              |
+| ------------------ | -------------------------------------------------------------------------------------------- |
+| left out           | follows the provider: bound when its discovery publishes ES256, plain otherwise              |
+| `true`             | bound, or the sign-in is refused; also for endpoints set by hand, where nothing is published |
+| `false`            | never                                                                                        |
+
+**Every API the token goes to must accept it.** A bound token arrives as `Authorization: DPoP …` with a
+`DPoP` header. An API that knows only `Bearer` answers 401, and that signs the user out. Discovery speaks
+for the provider alone, so set `dpop: false` until your APIs are ready. An API on another origin also
+allows the `dpop` request header in CORS, and exposes `www-authenticate`, `dpop-nonce` and `date`.
+
+Turning it on signs nobody out when done in this order:
+
+1. Ship this version with `dpop: false`. A tab still running an older version cannot use a bound token.
+2. Make the APIs accept DPoP beside `Bearer`, and turn it on in the provider (`features: { dpop: true }`).
+3. Remove `dpop: false`. Sessions already open are bound at their next refresh, where the provider allows
+   it, as `@oidcraft/provider` does.
+4. Later, register the client with `dpopBoundAccessTokens`, so the provider refuses it a plain token.
+
+`oauth.fetch` and the axios clients do the rest. An HTTP client of your own takes its headers from
+`authHeaders(url, method)`, anew for every request, and on a 401 asks `needsNewProof(url, { status, headers, body })`
+first: when it answers `true`, send the request again instead of calling `onUnauthorized`. `accessToken` alone is no
+longer enough to call an API.
+
+The key belongs to one sign-in. Sites sharing an origin under different `storageKey`s each have their own,
+and signing out of one leaves the others' alone. A browser that loses the key, but not the token, ends the
+session with `login_required`. What this does not stop is a script running in the page, which can have the key sign
+while it is there; a content security policy is what stands against that.
+
 The ID token is verified against the provider's `jwks_uri`, issuer and client id, with the
 algorithms discovery advertises, and refused when any is missing.
 `strictJwt: false` is the explicit way to accept one unchecked, for a provider that publishes no keys.

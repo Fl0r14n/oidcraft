@@ -1,7 +1,7 @@
 /// <reference types="bun" />
 import type { Adapter, Provider } from '@oidcraft/provider'
 import { credentialsOf } from './accounts'
-import { optional } from './env'
+import { issuer, optional } from './env'
 
 export const ADMIN_CLIENT_ID = 'oidcraft-admin'
 export const ACCOUNT_CLIENT_ID = 'oidcraft-account'
@@ -48,7 +48,9 @@ export const administratorName = async (provider: Provider, accountId: string) =
 
 /** D-8: a live token issued to `clientId` for no resource, a DPoP-bound one only with its proof; its account, or nothing. */
 export const callerTokenOf = async (provider: Provider, request: Request, clientId: string) => {
-  const verified = await provider.verifyAccessToken(request)
+  // NFR-S6: behind a proxy the request's own URL is not the one the browser signed its DPoP proof for.
+  const { pathname, search } = new URL(request.url)
+  const verified = await provider.verifyAccessToken(request, { url: `${new URL(issuer()).origin}${pathname}${search}` })
   return verified.ok && verified.token.clientId === clientId ? verified.token : undefined
 }
 

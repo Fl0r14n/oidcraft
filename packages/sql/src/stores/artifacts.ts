@@ -13,7 +13,8 @@ const KEY_COLUMNS = {
 const toRow = (artifact: Artifact): ArtifactRow => ({
   kind: artifact.kind,
   id: artifact.id,
-  client_id: artifact.clientId,
+  // The column is `not null` since the first migration; an artifact of no client holds an empty one (NFR-D6).
+  client_id: artifact.clientId ?? '',
   account_id: artifact.accountId ?? null,
   grant_id: artifact.grantId ?? null,
   family_id: artifact.familyId ?? null,
@@ -25,7 +26,7 @@ const toRow = (artifact: Artifact): ArtifactRow => ({
 const toArtifact = (row: Read<ArtifactRow>): Artifact => ({
   id: row.id,
   kind: row.kind as ArtifactKind,
-  clientId: row.client_id,
+  ...(row.client_id && { clientId: row.client_id }),
   ...(row.account_id && { accountId: row.account_id }),
   ...(row.grant_id && { grantId: row.grant_id }),
   ...(row.family_id && { familyId: row.family_id }),

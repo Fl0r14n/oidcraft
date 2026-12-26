@@ -43,7 +43,6 @@ export const createThrottle = ({ adapter, policy, spendDecoy }: Shared) => {
     adapter.artifacts.upsert({
       id: bucket.scope,
       kind: 'sign_in_attempts',
-      clientId: '',
       ...(bucket.accountId && { accountId: bucket.accountId }),
       payload: { generation, ...(lock && { lock }) } satisfies Attempts,
       expiresAt: (lock?.expiresAt ?? Date.now()) + bucket.ttl * 1000

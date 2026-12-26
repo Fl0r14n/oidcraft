@@ -34,7 +34,6 @@ export const createReset = (
     await adapter.artifacts.upsert({
       id: await digest(token),
       kind: 'password_reset',
-      clientId: '',
       accountId,
       payload: { generation: await generationOf(accountId) },
       expiresAt: Date.now() + policy.resetTtl * 1000
@@ -55,7 +54,6 @@ export const createReset = (
     await adapter.artifacts.upsert({
       id: generationId(accountId),
       kind: 'password_reset',
-      clientId: '',
       accountId,
       payload: { generation: randomString(8) },
       expiresAt: Date.now() + RECOVERY_TOMBSTONE * 1000

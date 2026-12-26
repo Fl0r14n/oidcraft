@@ -148,7 +148,6 @@ const attemptsFor = async (config: ResolvedConfig, context: UserCodeContext) => 
       await writeArtifact(config.adapter.artifacts, {
         id: bucket.id,
         kind: 'user_code_attempts',
-        clientId: '',
         payload: { failures: (record?.payload.failures ?? 0) + 1 },
         expiresAt: record?.expiresAt ?? Date.now() + ATTEMPT_WINDOW_SECONDS * 1000
       })

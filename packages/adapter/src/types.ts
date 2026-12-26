@@ -129,7 +129,8 @@ export type Artifact = Entity &
     grantId?: string
     /** One authorization and its descendant tokens: a replay or revoked refresh token ends this, not the grant's other devices (FR-T3). */
     familyId?: string
-    clientId: string
+    /** Absent on what belongs to no client, such as a password reset. */
+    clientId?: string
     payload: Record<string, unknown>
     consumedAt?: EpochMillis
   }

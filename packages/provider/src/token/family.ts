@@ -14,7 +14,6 @@ export const revokeFamily = async (config: ResolvedConfig, artifact: Pick<Artifa
     await writeArtifact(config.adapter.artifacts, {
       id: artifact.familyId,
       kind: 'revoked_family',
-      clientId: '',
       payload: {},
       expiresAt: Date.now() + config.ttl.refreshTokenFamily * 1000
     })

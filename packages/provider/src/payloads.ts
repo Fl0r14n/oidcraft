@@ -102,9 +102,14 @@ export type Payloads = {
   email_sign_in: { address: string; interactionId: string; signUp?: { claims: Record<string, unknown> } }
 }
 
+/** What belongs to a person or a browser and to no client; every other kind names the client it was issued to. */
+type Clientless = 'user_code_attempts' | 'sign_in_attempts' | 'password_reset' | 'passkey_challenge' | 'revoked_family'
+
 /** One record per kind, so a union of kinds narrows on `kind`. */
 export type Stored<K extends ArtifactKind = ArtifactKind> = K extends ArtifactKind
-  ? Omit<Artifact, 'kind' | 'payload'> & { kind: K; payload: Payloads[K] }
+  ? Omit<Artifact, 'kind' | 'payload' | 'clientId'> & { kind: K; payload: Payloads[K] } & (K extends Clientless
+        ? unknown
+        : { clientId: string })
   : never
 
 export const readArtifact = async <K extends ArtifactKind>(store: ArtifactStore, kind: K, id: string) =>

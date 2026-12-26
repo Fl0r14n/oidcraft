@@ -119,7 +119,6 @@ export const createPasskeys = ({ adapter, origin: configured, name, hashingKey, 
     await adapter.artifacts.upsert({
       id,
       kind: 'passkey_challenge',
-      clientId: '',
       ...(accountId && { accountId }),
       payload: challenge,
       expiresAt: Date.now() + ttl * 1000

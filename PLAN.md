@@ -93,6 +93,9 @@ in the `claims` parameter (FR-C22) refuses a login that reports less, but nothin
     `artifacts.findByUserCode`, since a device request is its own `user_code` record from the start (FR-C7). A credential's
     `username` changes through `update`. The types `EntityStore` and `UpdatableStore`
     are gone: each store is written out in full, with `Changes` for what an `update` takes.
+  - An `Artifact`'s `clientId` is optional: a password reset, a passkey challenge, a count of failed attempts and the
+    mark of a revoked family belong to no client, and were written with an empty one. An adapter that requires it stops
+    compiling; the SQL column stays `not null` and holds the empty string, so nothing migrates.
   - `adapter.prune(before, limit)` sweeps every store, in place of a `prune` on artifacts, sessions and replay. A host that
     calls those stops compiling; one in JavaScript that calls them as `prune?.()` sweeps nothing until it is changed.
   - A device code waiting for its approval during the update is not found by its user code: the person starts again.

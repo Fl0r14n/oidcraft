@@ -14,6 +14,16 @@ export const artifactChecks: Check[] = [
     }
   },
   {
+    name: 'an artifact of no client round-trips without one',
+    run: async adapter => {
+      const { clientId: _, ...clientless } = artifact({ id: 'reset', kind: 'password_reset' })
+      await adapter.artifacts.upsert(clientless)
+      const found = await adapter.artifacts.find('password_reset', 'reset')
+      same(found?.id, 'reset', 'id')
+      same(found?.clientId, undefined, 'the client of an artifact written without one')
+    }
+  },
+  {
     name: 'kind is part of the identity, so two kinds may share an id',
     run: async adapter => {
       await adapter.artifacts.upsert(artifact({ id: 'same', kind: 'authorization_code' }))

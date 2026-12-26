@@ -8,7 +8,7 @@ How oidcraft is built. `REQUIREMENTS.md` says what it must do; every section her
 | Choice               | Version    | Why                                                                                                                                                      |
 | -------------------- | ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Bun**              | ≥ 1.4.4    | Workspaces, test runner, bundler and HTTP server in one tool. The _development_ runtime; the published packages target no runtime in particular (FR-R1). |
-| **TypeScript**       | 7.0.x      | `bun check` for `.ts`, `vue-tsgo` for packages with SFCs; `typescript` stays for tsdown's declaration emit.                                              |
+| **TypeScript**       | 7.1.x      | `bun check` for `.ts`, `vue-tsgo` for packages with SFCs; `typescript` stays for tsdown's declaration emit.                                              |
 | **Tailwind**         | 4.3.x      | Styling for both apps, via `bun-plugin-tailwind`. No other CSS pipeline.                                                                                 |
 | **@vuetify/v0**      | 1.3.x      | Headless Vue primitives, in the **admin surface only** (§8.1). Vue 3.5 is its only dependency.                                                           |
 | **Biome**            | 2.6.x      | Lint and format. `biome.json` settles formatting; it is not a matter of preference.                                                                      |
@@ -797,8 +797,8 @@ It renders the existing files rather than forking them: a page is an `@include` 
 them. Every code sample is one the suite ran: a README sample is pinned by a test, as
 `minimal.test.ts` pins the provider's, and any other is a region of a test in `apps/docs/samples/`,
 pulled in with `<<< @/samples/<file>.test.ts#<region>`. The configuration and error references are
-generated from `packages/provider/src` at build time through `typescript/unstable/async` — unstable
-by name, so a TypeScript bump can break them, loudly rather than with a wrong page.
+generated from `packages/provider/src` at build time through `typescript/async`, TypeScript 7.1's
+API; a bump that changes it breaks them loudly rather than with a wrong page.
 
 A markdown-it plugin (`.vitepress/requirements.ts`) anchors every id `REQUIREMENTS.md` defines,
 links every mention of one on any page to that anchor, and links each definition to `reference/ids`,

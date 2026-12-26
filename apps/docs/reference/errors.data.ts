@@ -17,7 +17,7 @@ import {
   isVariableDeclaration,
   type NewExpression,
   type Node
-} from 'typescript/unstable/ast'
+} from 'typescript/ast'
 import { OAuthError, type OAuthErrorCode } from '../../../packages/provider/src/errors'
 import {
   ancestors,

@@ -27,7 +27,7 @@ import {
   type PropertySignatureDeclaration,
   SyntaxKind,
   type TypeNode
-} from 'typescript/unstable/ast'
+} from 'typescript/ast'
 import {
   ancestors,
   blockOf,
@@ -40,6 +40,7 @@ import {
   resolveAlias,
   textOf,
   topLevelConstants,
+  typeOf,
   type Value
 } from '../.vitepress/source'
 
@@ -165,7 +166,7 @@ const load = () =>
     const field = (member: PropertySignatureDeclaration, fallback: Default | undefined, option = false, group?: string): Field => ({
       name: textOf(member.name),
       group,
-      type: blockOf(member.type),
+      type: blockOf(typeOf(member)),
       required: !member.postfixToken,
       doc: docOf(member),
       default: fallback,
@@ -182,12 +183,12 @@ const load = () =>
           : property && isShorthandPropertyAssignment(property)
             ? property.name
             : undefined
-      return field(member, defaultOf(expression as Expression | undefined, name, member.type), true, group?.name.text)
+      return field(member, defaultOf(expression as Expression | undefined, name, typeOf(member)), true, group?.name.text)
     })
 
     const referenced = new Map<string, Shape>()
     for (const { member } of members) {
-      for (const reference of [member.type, ...descendants(member.type)].filter(isTypeReferenceNode)) {
+      for (const reference of [typeOf(member), ...descendants(typeOf(member))].filter(isTypeReferenceNode)) {
         const name = textOf(reference.typeName)
         if (referenced.has(name)) continue
         const alias = resolveAlias(sources, source, name)

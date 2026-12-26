@@ -341,16 +341,16 @@ Each step ends green on `bun run verify` and is committed on `main`; a release i
   so `props.ts` cannot be `Partial<ResourceOwnerParameters & …>` from `@oidcraft/core`; two
   assignments there fail the typecheck on drift instead.
 - **The declaration build sees the SFC through an ambient `*.vue` shim and a cast**
-  (`component/index.ts`). `rolldown-plugin-dts` builds Vue declarations through Volar, which only its
-  `tsc` generator accepts, and that needs TypeScript's JavaScript API, which TypeScript 7 does not
-  ship. Checked 2026-11-13 against 0.30.2: its `oxc` generator refuses Volar too.
+  (`component/index.ts`). TypeScript 7.1's content mappers are the way out, which `rolldown-plugin-dts` 0.31 reads
+  from the tsconfig under `tsgo.runExternalCode`, but `@vue/content-mapper`, Vue's own, is at 4.0.0-alpha.0
+  (checked 2026-12-26). Drop both once it is stable.
 - If `@vue/compiler-sfc` ever stops resolving what it does now, `@oidcraft/vue/component` meets the
   question `@oidcraft/angular`'s component did (below): that entry already needed both workarounds
   above to ship at all.
 
 ## Waiting on upstream
 
-Checked 2026-12-10, with every dependency moved to the newest release its range allows.
+Checked 2026-12-10, and TypeScript, `tsdown` and Bun again on 2026-12-26.
 
 **`@oidcraft/ui/bun-plugin` patches `@vuetify/v0`** for its import cycles under Bun's dev bundler. 1.4.0
 has thirteen (`utilities/instance` with `utilities/helpers`, and twelve components with their own child).
@@ -361,20 +361,13 @@ replacements considered.
 lose a component's `generic` parameters (`UiDataTable.vue`: "Cannot find name 'T'"), which fails every
 `check` that includes `@oidcraft/ui`. Lift the override when a `vue-tsgo` release reads them under 3.4.
 
-**TypeScript 7.1, at release candidate (`7.1.1-rc`).** `rolldown-plugin-dts` 0.30.x warns that its `tsgo`
-generator on TypeScript 7.0 "will be removed in the next minor", which would fail every package's
-declaration build here, not only Vue's; 0.30.5 is still the newest. `tsdown` stays on ^0.23 so a lockfile
-refresh cannot bring that in. Move to 7.1 when it is stable, before taking `rolldown-plugin-dts` 0.31; 7.1 is
-also what the plugin names for custom languages, so the Vue shim above is worth retrying then.
-
 **Angular's compiler still needs TypeScript 6.0**, `@angular/compiler-cli` 22.4.0-next.1 included, so
 `apps/demo-angular` stays outside the workspace (ARCHITECTURE.md §8.4).
 
-**Bun: `node:https` is fixed on Bun's main, not yet released.** oven-sh/bun#46528, merged 2026-12-04, makes
-`req.socket` a `tls.TLSSocket` and fixes oven-sh/bun#16834; Bun 1.4.5, of 2026-11-19, is the newest release
-and predates it. With the next release, mTLS should work on Bun through `./runtimes/node`'s `toNodeHandler`
-on a `node:https` server, not through `Bun.serve`, and G-8's re-verification is the first thing to repeat.
-Nothing tracks exposing the client certificate to a `Bun.serve` handler.
+**Bun: `node:https` on 1.5.0 carries the fix for mTLS**, to be verified (oven-sh/bun#46528, merged 2026-12-04, which
+makes `req.socket` a `tls.TLSSocket` and fixes oven-sh/bun#16834). mTLS should now work on Bun through
+`./runtimes/node`'s `toNodeHandler` on a `node:https` server, not through `Bun.serve`; repeating G-8's verification
+comes first. Nothing tracks exposing the client certificate to a `Bun.serve` handler.
 
 ## Recorded here because code and docs point at it
 

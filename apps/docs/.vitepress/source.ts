@@ -20,12 +20,13 @@ import {
   type JSDoc,
   type Node,
   NodeFlags,
+  type PropertySignatureDeclaration,
   type SourceFile,
   SyntaxKind,
   type TypeAliasDeclaration,
   type VariableDeclaration
-} from 'typescript/unstable/ast'
-import { API } from 'typescript/unstable/async'
+} from 'typescript/ast'
+import { API } from 'typescript/async'
 import { REPO } from './requirements'
 
 export type Sources = {
@@ -39,7 +40,7 @@ export const parse = async <T>(tsconfig: string, directory: string, read: (sourc
   const api = new API({ cwd: REPO })
   try {
     const config = join(REPO, tsconfig)
-    const program = (await api.updateSnapshot({ openProjects: [config] })).getProject(config)?.program
+    const program = (await api.createSnapshot({ openProjects: [config] })).getConfiguredProject(config)?.program
     if (!program) throw new Error(`TypeScript did not load ${tsconfig}`)
     const parsed = new Map<string, SourceFile>()
     for (const name of await program.getSourceFileNames()) {
@@ -66,6 +67,12 @@ export const pathOf = (node: Node) => relative(REPO, node.getSourceFile().fileNa
 export const lineOf = (node: Node) => {
   const source = node.getSourceFile()
   return source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1
+}
+
+/** An option's type as written; one without a type has nothing to document. */
+export const typeOf = (member: PropertySignatureDeclaration) => {
+  if (!member.type) throw new Error(`${pathOf(member)}:${lineOf(member)} declares an option without a type`)
+  return member.type
 }
 
 export const textOf = (node: Node) => node.getText(node.getSourceFile())

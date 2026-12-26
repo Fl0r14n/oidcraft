@@ -222,6 +222,13 @@ const askForEmailLink = async () => {
 let secret = ''
 let authenticatorId = ''
 
+/** Every page reports what its policy blocked, which fails the step that caused it, unless the step asked for it. */
+const REPORT_VIOLATIONS = `document.addEventListener('securitypolicyviolation', event => {
+  const violation = event.effectiveDirective + ' blocked ' + event.blockedURI
+  if (window.expectedViolations) window.expectedViolations.push(violation)
+  else console.error('content security policy: ' + violation + ' on ' + location.pathname)
+})`
+
 /** A virtual authenticator answers even a conditional request at once; a person has to pick the passkey first. */
 const touch = async (enabled: boolean) => {
   await view.cdp('WebAuthn.setAutomaticPresenceSimulation', { authenticatorId, enabled })
@@ -432,6 +439,25 @@ const steps: [string, () => Promise<void>][] = [
     }
   ],
   [
+    'an injected script neither runs in the account app nor sends anything to another origin',
+    async () => {
+      await view.navigate(`${OP}/account`)
+      await appears('#sign-in')
+      await view.evaluate(`(() => {
+        window.expectedViolations = []
+        const script = document.createElement('script')
+        script.textContent = 'window.injected = true'
+        document.head.append(script)
+        fetch('${RP}/').catch(() => {})
+      })()`)
+      await until('the policy to block both', async () => {
+        const blocked = (await view.evaluate('window.expectedViolations.join()')) as string
+        return blocked.includes('script-src') && blocked.includes('connect-src')
+      })
+      if (await view.evaluate('window.injected === true')) throw new Error('the injected script ran')
+    }
+  ],
+  [
     'the admin app signs an administrator in and loads every panel',
     async () => {
       await view.navigate(`${OP}/admin`)
@@ -449,6 +475,7 @@ let failed = false
 try {
   await Promise.all([listening(`${OP}/.well-known/openid-configuration`), listening(`${RP}/`)])
   await view.navigate('about:blank')
+  await view.cdp('Page.addScriptToEvaluateOnNewDocument', { source: REPORT_VIOLATIONS })
   await view.cdp('WebAuthn.enable', { enableUI: false })
   const added = (await view.cdp('WebAuthn.addVirtualAuthenticator', {
     options: { protocol: 'ctap2', transport: 'internal', hasResidentKey: true, hasUserVerification: true, isUserVerified: true }

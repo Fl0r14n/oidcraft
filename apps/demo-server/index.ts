@@ -11,6 +11,7 @@ import { routesFor } from './src/interaction/routes'
 import { mcpEnabled, mcpRoutes } from './src/mcp/server'
 import { issuer, optional } from './src/op/env'
 import { withFrontChannel } from './src/op/logout'
+import { pageRoutes } from './src/op/pages'
 import { control } from './src/op/provider'
 import { realms, realmsEnabled, siteOf } from './src/op/realms'
 
@@ -27,6 +28,10 @@ const key = optional('SERVER_TLS_KEY')
 const admin = (await import('./src/admin/index.html')).default
 const account = (await import('./src/account/index.html')).default
 
+// The issuer the apps were bundled with, which they call from whichever origin served them.
+const publicIssuer = optional('OIDCRAFT_PUBLIC_ISSUER')
+const issuerOrigin = publicIssuer && new URL(publicIssuer).origin
+
 const server = serve({
   port,
   ...(hostname && { hostname }),
@@ -36,12 +41,9 @@ const server = serve({
     '/admin/api/*': request =>
       adminApi(control.provider, realms, request, new URL(request.url)).then(response => response ?? new Response(null, { status: 404 })),
     [ASSETS]: assets,
-    '/admin': admin,
-    '/admin/*': admin,
     '/account/api/*': request =>
       accountApi(request, new URL(request.url)).then(response => response ?? new Response(null, { status: 404 })),
-    '/account': account,
-    '/account/*': account
+    ...pageRoutes({ '/admin': admin, '/account': account }, issuerOrigin ? [issuerOrigin] : [])
   },
   fetch: (request, server) => withFrontChannel(() => route(request, server))
 })

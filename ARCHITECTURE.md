@@ -679,6 +679,12 @@ but Vite replaces, so a production bundle reads `process` in the browser. A patc
 its text fails the build. `bundles.test.ts` fails on any `process` read left in a production bundle,
 and `bun-plugin.test.ts` on any import cycle left in v0.
 
+**Both apps are served under a content security policy, unframeable** (`src/op/pages.ts`). `Bun.serve` puts no
+header of ours on an HTML bundle and `server.fetch` does not reach one, so the bundle is mounted at a path random to
+each start, and `/admin` and `/account` add the headers to what they read there. At a fixed path the same app
+would answer without them. Bun's dev server inlines one script, which the policy allows by its hash. `bun run smoke`
+fails on any violation in any page.
+
 **The admin and account apps are clients of this OP.** Each signs in with `@oidcraft/vue` as its own
 public client (`oidcraft-admin`, `oidcraft-account`), and each API checks the bearer token with
 `provider.verifyAccessToken`, as issued to its own app. The admin API also requires a local account whose

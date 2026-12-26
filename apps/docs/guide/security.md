@@ -291,6 +291,36 @@ the host:
 - **The context provider.** Without a client IP, every caller's wrong device-code guesses count
   against one shared anonymous bucket, so a stranger can lock out device-code entry for everyone.
   Mount the context provider for your runtime ([runtimes](/guide/runtimes)).
+- **A content security policy on your app.** The client packages keep tokens in `localStorage`
+  (FR-L4), which any script on the page can read. See the next section.
+
+### A content security policy for the app that signs in
+
+The policy is a header on the HTML your server sends, so a library running in the page cannot set it.
+Start from this one, with your provider's origin and your API's in `connect-src`:
+
+```http
+Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self' data:; connect-src 'self' https://id.example.com https://api.example.com; base-uri 'none'; form-action 'self'; frame-ancestors 'none'
+X-Frame-Options: DENY
+X-Content-Type-Options: nosniff
+Referrer-Policy: same-origin
+```
+
+- **`script-src 'self'`** does the most: a script injected into the markup does not run. Adding
+  `'unsafe-inline'` gives that up. For an inline script you need, add its hash or a nonce.
+- **`connect-src`** names every origin the page calls. The provider's must be there, or discovery, the
+  code exchange and every refresh fail. An injected script can still leave by navigating the page away,
+  so this makes sending a token out harder, not impossible.
+- **`frame-ancestors 'none'`** stops another site from framing the page and steering clicks into it.
+  It works only as a header: in a `<meta>` tag the browser ignores it.
+- **Vuetify and MUI write `<style>` elements at run time**, which `style-src 'self'` blocks. Send a fresh
+  nonce with each page, as `style-src 'self' 'nonce-…'`, and give the library the same one: `theme.cspNonce` in
+  `createVuetify`, or the `nonce` of the Emotion cache under MUI.
+
+The demo server sends this policy with its account and admin apps (`apps/demo-server/src/op/pages.ts`), and the
+browser test in CI fails on anything it blocks. A policy does not help against a compromised
+package in your own bundle: that script is yours as far as the browser can tell. An app
+that cannot accept tokens in the page at all needs a backend that holds them.
 
 ## Known gaps and open questions
 

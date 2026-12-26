@@ -264,7 +264,7 @@ describe('completeAuthorization', () => {
   })
 })
 
-// the leg k2's oauth app runs: a confidential client federating to Entra's /common endpoint, whose
+// the leg a brokering server runs: a confidential client federating to Entra's /common endpoint, whose
 // discovery document asserts a {tenantid} template rather than an issuer
 describe('completeAuthorization against a multi-tenant provider', () => {
   const TENANT = '9188040d-6c67-4c5b-b112-36a304b66dad'
@@ -302,7 +302,7 @@ describe('completeAuthorization against a multi-tenant provider', () => {
 
     const token = await complete(
       config,
-      'https://k2/oauth/microsoft/callback?code=c1&state=s1',
+      'https://op.example.com/oauth/microsoft/callback?code=c1&state=s1',
       { state: 's1', nonce: 'n1' },
       {
         functions: { authorize }
@@ -325,7 +325,7 @@ describe('completeAuthorization against a multi-tenant provider', () => {
 
     const token = await completeAuthorization(
       config,
-      'https://k2/oauth/microsoft/callback?code=c1&state=s1',
+      'https://op.example.com/oauth/microsoft/callback?code=c1&state=s1',
       { state: 's1', nonce: 'n1' },
       {
         functions: { authorize: async () => ({ access_token: 'at', id_token }) }

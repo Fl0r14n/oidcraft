@@ -100,9 +100,9 @@ describe('authorizationUrl', () => {
   })
 
   it('appends to an authorize path that already carries a query', async () => {
-    const { url } = await authorizationUrl(parameters, { ...config, authorizePath: 'https://auth.com/authorize?tenant=k2' })
+    const { url } = await authorizationUrl(parameters, { ...config, authorizePath: 'https://auth.com/authorize?tenant=acme' })
 
-    expect(query(url).get('tenant')).toBe('k2')
+    expect(query(url).get('tenant')).toBe('acme')
     expect(query(url).get('client_id')).toBe('client123')
   })
 })

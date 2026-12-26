@@ -276,7 +276,7 @@ Implementation waits for every section's decisions; refactoring lands as part of
 - A2 light: a refresh token without `familyExpiresAt` is refused; ARCHITECTURE §9 gains "a field that restricts a
   stored artifact is checked as present where it is read: absent is refused, never unrestricted"; NFR-D6 softened to
   that rule. No version stamps or decoders.
-- A3 the library ships two things: `safeFetch` in each runtime entry (seeded from reghedge's `client-metadata.ts`;
+- A3 the library ships two things: `safeFetch` in each runtime entry (seeded from a deployment's own;
   Node pins the address, a runtime that cannot pins nothing and says so, workerd caps size and time), and
   `provider.verifyAccessToken(request, { resource })` lifted from UserInfo, answering a ready 401 (fixes S-13, D-8).
   Mail delivery and security headers are demo items.

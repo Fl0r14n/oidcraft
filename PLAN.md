@@ -13,8 +13,9 @@ functional requirement in `REQUIREMENTS.md`.
 `@oidcraft/*`, each from a GitHub release with provenance; on 2026-11-27, after the 2026-11-26 review,
 `core` 0.6.0, `client` 0.5.0, `adapter` 0.4.0, the provider 0.10.0, the four storage adapters 0.4.0,
 `vue` 11.0.0, `react` 6.0.0 and `angular` 13.0.0, then `core` 0.6.1, `adapter` 0.4.1 and the provider 0.10.1, and on
-2026-12-10 `adapter` 0.4.2, the provider 0.10.2 and `drizzle`, `kysely` and `typeorm` 0.4.1, and on 2026-12-16 the
-provider 0.11.0 —
+2026-12-10 `adapter` 0.4.2, the provider 0.10.2 and `drizzle`, `kysely` and `typeorm` 0.4.1, on 2026-12-16 the
+provider 0.11.0, and on 2026-12-26 `core` 0.7.0, `client` 0.6.0, `adapter` 0.5.0, the provider 0.12.0, the four storage
+adapters 0.5.0, `vue` 12.0.0, `react` 7.0.0 and `angular` 14.0.0 —
 with the docs site at https://fl0r14n.github.io/oidcraft/.
 Each release's notes, what to change when upgrading included, are on its GitHub release.
 
@@ -71,9 +72,6 @@ in the `claims` parameter (FR-C22) refuses a login that reports less, but nothin
 
 ## Open
 
-- **The next release of each package asks for Bun ≥ 1.5** (FR-R3, `engines.bun`), up from 1.4: say so in its notes. No code
-  needs it but mTLS over `node:https` (G-8).
-
 - **What FR-C24 leaves out, on purpose until a deployment needs it:** an assertion bound by `cnf`
   (draft §9.11, and its `jwt-dpop` grant type) is refused rather than checked; Claude's own beta
   assertions, whose `sub` is opaque, are not accepted, since only an email would find their account;
@@ -91,44 +89,13 @@ in the `claims` parameter (FR-C22) refuses a login that reports less, but nothin
   so 16 cores hide it (8 % fewer a second) and a small container would not. Not measured: a real network, several processes,
   or HTTP in front. The memory store scans all it holds, which a sign-out shows; it is for development only (FR-A4).
 
-- **Account deletion, keys that sign elsewhere and a smaller adapter: what the next release has to say.** Built 2026-12-26.
-  - `ArtifactStore` has `destroyBy(key, id)` and `listBy(key, id, kind)`, both required, in place of `destroyByGrantId`,
-    `destroyByFamilyId`, `destroyByClientId` and the optional `listByGrantId`; `key` is also `accountId` now (FR-T7). An
-    adapter a host wrote fails to compile, and to start, until it has them: `adapter` goes to 0.5.0, and the storage
-    packages, which peer on it, go with it.
-  - Gone from the contract: `upsert` of grants (`merge`), credentials, passkeys and realms (`create`, `update`), and
-    `artifacts.findByUserCode`, since a device request is its own `user_code` record from the start (FR-C7). A credential's
-    `username` changes through `update`. The types `EntityStore` and `UpdatableStore`
-    are gone: credentials, passkeys and realms are a `RecordStore`, every other store is written out in full, and `Changes`
-    is what an `update` takes.
-  - Ending a session, by a logout or through `management.sessions.destroy`, now revokes the access tokens of the sign-ins made in it
-    too, in every client, unless they hold `offline_access` (FR-T7). It costs one read by account and a delete per sign-in; a
-    code redemption without `offline_access` reads its session once more. A sign-in from before the update keeps its access
-    token until it expires, as before.
-  - An `Artifact`'s `clientId` is optional: a password reset, a passkey challenge, a count of failed attempts, the
-    mark of a revoked family and a logout that named no client belong to none, and were written with an empty one. An adapter that requires it stops
-    compiling; the SQL column stays `not null` and holds the empty string, so nothing migrates.
-  - `adapter.prune(before, limit)` sweeps every store, in place of a `prune` on artifacts, sessions and replay. A host that
-    calls those stops compiling; one in JavaScript that calls them as `prune?.()` sweeps nothing until it is changed.
-  - A device code waiting for its approval during the update is not found by its user code: the person starts again.
-  - Migration `0009_artifact_indexes` adds an index by account and drops the one on `user_code`. Run it before the release:
-    without it a password reset scans. The column `user_code` is no longer written and stays, since a server of the
-    release before writes it; drop it in the release after (NFR-D6).
-  - Migration `0010_identity_upstream` renames `oidc_identities.provider` to `upstream`. A server of the release before
-    fails on that table once it ran, so a host that links upstream identities runs it with the release, not days ahead; a
-    host that does not is unaffected. A host whose drizzle-kit generates migrations from our tables is asked about it, and must answer _rename_:
-    a dropped and a new column loses which upstream each link is for.
-  - `ActiveKey` is a `LocalKey` or an `ExternalKey` (FR-C10): code that reads `privateJwk` off one checks for `sign` first.
-  - Tokens are signed before what was presented is spent (NFR-D7): `accessTokenClaims` and `accounts.claims` now run
-    before the consume, so also for a redemption that then loses a race.
-  - Reviewed 2026-12-26 before the release, six faults fixed: a store failing during a sign-out lost the notifications and could
-    not be retried; a sign-in completing while its account was deleted left a session or a consent; a KMS that was down kept
-    people signed in; a key read that hung stopped the provider; a key written as a class lost its `this`; and an index on a
-    key-value store was read an entry at a time. A sign-out now lists the account's sign-ins twice, before the session goes
-    and after. Left: an identity assertion redeemed while its account is deleted keeps its one access token.
-  - Not tried against a real AWS KMS: the tests sign with WebCrypto and answer in DER, as KMS does.
+- **What the release of 2026-12-26 left for later.**
+  - Drop `oidc_artifacts.user_code` in the next release of the SQL packages. A server of `adapter` 0.4 names the column in
+    every artifact it writes, so it has to be gone from every deployment before the column is (NFR-D6).
+  - An identity assertion redeemed while its account is deleted keeps its one access token until it expires (FR-T7).
+  - Signing in a KMS is not tried against a real AWS KMS: the tests sign with WebCrypto and answer in DER, as KMS does.
 
-- **DPoP in the client packages (FR-L9): what the next release has to say, and what it leaves out.** Built 2026-12-26.
+- **DPoP in the client packages (FR-L9): what its release says, and what it leaves out.** Released 2026-12-26.
   - An app that leaves `dpop` out follows its provider. Where discovery publishes DPoP, updating the client binds tokens,
     sessions already open included, at their next refresh; an API that knows only `Bearer` answers 401 and signs its users
     out. So `client` and the bindings go out as a major, their notes opening with it: make every API accept DPoP, or set

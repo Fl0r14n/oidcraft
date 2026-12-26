@@ -18,7 +18,6 @@ export {
   type DpopExpectations,
   DpopProofError,
   type HeaderValue,
-  type VerifiedDpopProof,
   verifyDpopJwt
 } from './dpop-verify'
 export {
@@ -53,7 +52,7 @@ export {
 export { type ParsedRedirect, parseRedirectParameters, type RedirectFlow, type RedirectSource } from './redirect'
 export { assertSecure, InsecureEndpointError, isTenantTemplate, sameIssuer, TENANT_TEMPLATE } from './secure'
 export {
-  accessTokenFrom,
+  accessTokenOf,
   type BindingClaims,
   checkTokenBinding,
   type ProofReplay,

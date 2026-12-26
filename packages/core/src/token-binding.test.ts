@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, setSystemTime, test } from 'bun:test'
+import { SignJWT } from 'jose'
 import { createDpopProof, type DpopKeys, dpopThumbprint, generateDpopKeys } from './dpop'
-import { accessTokenFrom, checkTokenBinding, type ProofReplay, type ResourceRequest } from './token-binding'
+import { accessTokenOf, checkTokenBinding, type ProofReplay, type ResourceRequest } from './token-binding'
 
 const API = 'https://api.example.com/orders'
 let keys: DpopKeys
@@ -106,16 +107,26 @@ describe('checkTokenBinding (FR-L10)', () => {
     expect(() => new Headers({ 'www-authenticate': refusal.ok ? '' : refusal.challenge })).not.toThrow()
   })
 
+  test('refuses a proof whose jwk is no key, or which is no JWT at all, rather than failing on it', async () => {
+    const unusable = ['x', 1, true, null, [], {}, { kty: 'EC' }, { kty: 'oct' }, { kty: 'RSA', n: 1, e: {} }]
+    const proofs = unusable.map(jwk =>
+      new SignJWT({}).setProtectedHeader({ typ: 'dpop+jwt', alg: 'ES256', jwk: jwk as never }).sign(keys.privateKey)
+    )
+    for (const dpop of [...(await Promise.all(proofs)), 'garbage', '..', 'e30.e30.e30']) {
+      expect(await check({ dpop })).toMatchObject({ ok: false, reason: 'invalid_dpop_proof' })
+    }
+  })
+
   test('lets an outage of the replay store through as one, never as a verdict', async () => {
     const down = { claim: () => Promise.reject(new Error('redis is down')) }
     await expect(checkTokenBinding(await request(), { cnf: { jkt } }, { replay: down })).rejects.toThrow('redis is down')
   })
 })
 
-test('accessTokenFrom reads either scheme and nothing else', () => {
-  expect(accessTokenFrom('bearer abc')).toEqual({ scheme: 'Bearer', token: 'abc' })
-  expect(accessTokenFrom('DPoP abc')).toEqual({ scheme: 'DPoP', token: 'abc' })
+test('accessTokenOf reads either scheme and nothing else', () => {
+  expect(accessTokenOf('bearer abc')).toEqual({ scheme: 'Bearer', token: 'abc' })
+  expect(accessTokenOf('DPoP abc')).toEqual({ scheme: 'DPoP', token: 'abc' })
   for (const other of ['Basic abc', 'Bearer', 'Bearer a b', 'Bearer a, Bearer b', '', null, undefined, ['Bearer a']]) {
-    expect(accessTokenFrom(other)).toBeUndefined()
+    expect(accessTokenOf(other)).toBeUndefined()
   }
 })

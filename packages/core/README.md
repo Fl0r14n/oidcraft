@@ -78,14 +78,14 @@ Verifying the JWT says the provider issued it, not that whoever sent it may use 
 binds tokens by DPoP, the API asks that as well:
 
 ```ts
-import { accessTokenFrom, checkTokenBinding } from '@oidcraft/core'
+import { accessTokenOf, checkTokenBinding } from '@oidcraft/core'
 import { createRemoteJWKSet, jwtVerify } from 'jose'
 
 const keys = createRemoteJWKSet(new URL('https://id.example.com/jwks'))
 
 const authenticate = async (request: Request) => {
   const authorization = request.headers.get('authorization')
-  const presented = accessTokenFrom(authorization) // `Bearer …` or `DPoP …`
+  const presented = accessTokenOf(authorization) // `Bearer …` or `DPoP …`
   if (!presented) return new Response(null, { status: 401 })
 
   // throws for a token that is not the provider's: answer that 401 too

@@ -28,7 +28,7 @@ export type TokenBindingCheck =
 export type BindingClaims = { cnf?: unknown } | Record<string, unknown>
 
 /** The access token a request presents, under either scheme; `undefined` when there is none to verify. */
-export const accessTokenFrom = (authorization: HeaderValue) => {
+export const accessTokenOf = (authorization: HeaderValue) => {
   const match = typeof authorization === 'string' ? /^(bearer|dpop) +([^\s,]+)$/i.exec(authorization.trim()) : null
   if (!match) return undefined
   return { scheme: match[1]?.toLowerCase() === 'dpop' ? ('DPoP' as const) : ('Bearer' as const), token: match[2] as string }
@@ -50,7 +50,7 @@ export const checkTokenBinding = async (
   claims: BindingClaims,
   { replay, algorithms }: TokenBindingOptions
 ): Promise<TokenBindingCheck> => {
-  const presented = accessTokenFrom(request.authorization)
+  const presented = accessTokenOf(request.authorization)
   if (!presented) return refused('invalid_token', 'no access token was presented')
 
   const { cnf } = claims

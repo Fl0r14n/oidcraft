@@ -36,9 +36,6 @@ export type DpopExpectations = {
   futureSkew?: number | undefined
 }
 
-/** What a proof proved. Its `jti` is still to be claimed: without that, a captured proof works again for as long as it is fresh. */
-export type VerifiedDpopProof = { jkt: string; jti: string; nonce: string | undefined; claimFor: number }
-
 /** §4.3: the query and fragment are ignored, and scheme and host compare as URLs do, case-insensitively. */
 const comparableHtu = (uri: unknown) => {
   if (typeof uri !== 'string' || !URL.canParse(uri)) return undefined
@@ -46,7 +43,7 @@ const comparableHtu = (uri: unknown) => {
   return `${url.origin}${url.pathname}`
 }
 
-const headerOf = (proof: string) => {
+const headerFrom = (proof: string) => {
   try {
     return decodeProtectedHeader(proof)
   } catch {
@@ -54,22 +51,25 @@ const headerOf = (proof: string) => {
   }
 }
 
-/** Every check of RFC 9449 §4.3 that needs no memory; a `DpopProofError` names the one that failed. */
-export const verifyDpopJwt = async (proof: HeaderValue, expected: DpopExpectations): Promise<VerifiedDpopProof> => {
+/**
+ * Every check of RFC 9449 §4.3 that needs no memory; a `DpopProofError` names the one that failed. The `jti` is still to be claimed:
+ * without that, a captured proof works again for as long as it is fresh.
+ */
+export const verifyDpopJwt = async (proof: HeaderValue, expected: DpopExpectations) => {
   const { algorithms = ASYMMETRIC_ALGS, futureSkew = DPOP_FUTURE_SKEW } = expected
   const presented = Array.isArray(proof) ? proof.join(',') : proof
   if (!presented) throw new DpopProofError('no DPoP proof was presented')
   if (presented.includes(',')) throw new DpopProofError('more than one DPoP proof was presented')
 
-  const header = headerOf(presented)
+  const header = headerFrom(presented)
   if (header.typ !== 'dpop+jwt') throw new DpopProofError(`the DPoP proof must have typ "dpop+jwt", got ${String(header.typ)}`)
   if (!header.alg || !algorithms.includes(header.alg)) throw new DpopProofError(`${String(header.alg)} is not an acceptable DPoP algorithm`)
-  const jwk = header.jwk as JWK | undefined
-  if (!jwk) throw new DpopProofError('the DPoP proof carries no jwk')
+  const jwk: unknown = header.jwk
+  if (typeof jwk !== 'object' || !jwk) throw new DpopProofError('the DPoP proof carries no jwk')
   // A private member in the header means the client leaked its own key; refuse rather than use it.
   if ('d' in jwk || 'k' in jwk || 'p' in jwk) throw new DpopProofError('the DPoP proof jwk carries private key material')
 
-  const key = await importJWK(jwk, header.alg).catch(() => {
+  const key = await importJWK(jwk as JWK, header.alg).catch(() => {
     throw new DpopProofError('the DPoP proof jwk is unusable')
   })
   const { payload } = await jwtVerify(presented, key, { algorithms: [header.alg], clockTolerance: futureSkew }).catch(() => {
@@ -93,7 +93,7 @@ export const verifyDpopJwt = async (proof: HeaderValue, expected: DpopExpectatio
     throw new DpopProofError('the DPoP proof is not bound to this access token')
   }
 
-  const jkt = await calculateJwkThumbprint(jwk)
+  const jkt = await calculateJwkThumbprint(jwk as JWK)
   if (expected.jkt !== undefined && jkt !== expected.jkt) {
     throw new DpopProofError('this access token is bound to a different key', 'RFC 9449 §7.1')
   }

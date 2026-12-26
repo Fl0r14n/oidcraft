@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, spyOn, test } from 'bun:test'
 import {
-  accessTokenFrom,
+  accessTokenOf,
   checkTokenBinding,
   createDpopProof,
   type DpopAnswer,
@@ -89,7 +89,7 @@ describe('the client library against this provider', () => {
     const url = 'https://api.example.com/orders'
     const keySet = createLocalJWKSet(await (await provider.handle(new Request(`${ISSUER}/jwks`))).json())
     const api = async (authorization: string, dpop?: string) => {
-      const { payload } = await jwtVerify(accessTokenFrom(authorization)?.token ?? '', keySet, { issuer: ISSUER, typ: 'at+jwt' })
+      const { payload } = await jwtVerify(accessTokenOf(authorization)?.token ?? '', keySet, { issuer: ISSUER, typ: 'at+jwt' })
       return (await checkTokenBinding({ method: 'GET', url, authorization, dpop }, payload, { replay: adapter.replay })).ok
     }
 

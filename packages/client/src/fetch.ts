@@ -24,7 +24,10 @@ export const createFetch = (
     return { Authorization: authorization, DPoP: await signer.proof({ method, url: url ?? '', accessToken: access_token }) }
   }
 
-  /** Whether the request is worth sending again, with new headers: its proof was refused for a nonce or for the clock (FR-L9). */
+  /**
+   * Whether a request to `url` is worth sending again, with new headers: its proof was refused for a nonce, for the clock, or for
+   * naming another URL, as it does where a redirect led (FR-L9).
+   */
   const needsNewProof = (url: string | undefined, answer: DpopAnswer) => carriesToken(url) && dpop.needsNewProof(url, answer)
 
   const headersFor = async (input: string | URL | Request, init: RequestInit | undefined, url: string) => {
@@ -53,24 +56,22 @@ export const createFetch = (
       const unread = again && target instanceof Request ? target.clone() : target
       const response = await fetch(target, { ...init, headers })
       if (response.status !== 401) {
-        needsNewProof(url, { status: response.status, headers: response.headers, proof })
+        needsNewProof(response.url || url, { status: response.status, headers: response.headers, proof })
         return response
       }
       const body = await response
         .clone()
         .json()
         .catch(() => undefined)
-      const renewable = needsNewProof(url, { status: response.status, headers: response.headers, body, proof })
-      // A redirect carries the proof on to a URL it does not name, so where it led is asked directly.
-      const redirected = response.redirected && /^(get|head)$/i.test(method) && carriesToken(response.url)
-      if (again && redirected && proofRefusalOf({ headers: response.headers, body })) {
-        target = unread instanceof Request ? new Request(response.url, unread) : response.url
-      } else if (again && renewable) {
-        target = unread
-      } else {
+      // Where a redirect led is asked directly; anything but a GET goes back to where it was sent.
+      const answered = response.redirected && /^(get|head)$/i.test(method) ? response.url : url
+      const renewable = needsNewProof(answered, { status: response.status, headers: response.headers, body, proof })
+      if (!again || !renewable) {
         onUnauthorized(url, body, response.headers)
         return response
       }
+      if (answered === url) target = unread
+      else target = unread instanceof Request ? new Request(answered, unread) : answered
     }
   }
 

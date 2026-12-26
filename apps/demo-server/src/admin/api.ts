@@ -1,7 +1,7 @@
 /// <reference types="bun" />
 import type { Provider, Realms } from '@oidcraft/provider'
 import { sendRecoveryLink } from '../op/accounts'
-import { ADMIN_CLIENT_ID, administratorName, callerOf, FIRST_PARTY, json } from '../op/first-party'
+import { ADMIN_CLIENT_ID, administratorName, checkCaller, FIRST_PARTY, json } from '../op/first-party'
 import { control } from '../op/provider'
 import { realmAccounts } from '../op/realms'
 
@@ -35,8 +35,9 @@ export const adminApi = async (
   const path = url.pathname.replace(/^\/admin\/api/, '')
   if (!path) return undefined
 
-  const caller = await callerOf(provider, request, ADMIN_CLIENT_ID)
-  if (!caller) return json({ error: 'invalid_token', error_description: 'Your sign-in has ended. Sign in again.' }, 401)
+  const checked = await checkCaller(provider, request, ADMIN_CLIENT_ID)
+  if (!checked.ok) return checked.response
+  const caller = checked.accountId
   // The decision FR-M1 leaves to the host, made here: an allowlist of usernames.
   if (!(await administratorName(provider, caller))) {
     return json(

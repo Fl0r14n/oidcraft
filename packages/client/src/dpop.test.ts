@@ -9,6 +9,7 @@ import {
   type OAuthFunctions,
   type OAuthToken,
   type OpenIdConfig,
+  type OpenIdConfiguration,
   sha256
 } from '@oidcraft/core'
 import { base64url, calculateJwkThumbprint, decodeJwt, decodeProtectedHeader, importJWK, type JWK, jwtVerify } from 'jose'
@@ -117,8 +118,10 @@ describe('whether a sign-in is bound (FR-L9)', () => {
   })
 
   it('refuses `dpop: true` for a flow with no token request', async () => {
-    const started = instance({ dpop: true }).login({ redirectUri: `${origin}/cb`, responseType: 'token' }, { redirect: false })
-    await expect(started).rejects.toBeInstanceOf(DpopUnavailableError)
+    for (const responseType of ['token', 'code token', 'code id_token token']) {
+      const started = instance({ dpop: true }).login({ redirectUri: `${origin}/cb`, responseType }, { redirect: false })
+      await expect(started).rejects.toBeInstanceOf(DpopUnavailableError)
+    }
   })
 
   it('goes on without a key where the browser cannot keep one, unless `dpop: true`', async () => {
@@ -284,12 +287,15 @@ describe('a request carrying a bound token', () => {
     expect(oauth.isAuthorized()).toBe(true)
   })
 
-  it('names the URL a relative one resolves to under a <base>', async () => {
+  it('names the URL a relative one resolves to under a <base>, and sends nothing to a foreign one', async () => {
     const oauth = instance()
     await boundSession(oauth)
-    const base = jest.spyOn(document, 'baseURI', 'get').mockReturnValue('http://localhost/deep/')
+    const base = jest.spyOn(document, 'baseURI', 'get').mockReturnValue(`${origin}/deep/`)
     try {
-      expect(decodeJwt((await oauth.authHeaders('api/items')).DPoP ?? '').htu).toBe('http://localhost/deep/api/items')
+      expect(decodeJwt((await oauth.authHeaders('api/items')).DPoP ?? '').htu).toBe(`${origin}/deep/api/items`)
+      base.mockReturnValue('https://static.example.net/')
+      expect(await oauth.authHeaders('api/items')).toEqual({})
+      expect(await oauth.authHeaders(`${origin}/api`)).toHaveProperty('DPoP')
     } finally {
       base.mockRestore()
     }
@@ -413,6 +419,66 @@ describe('refresh', () => {
   })
 })
 
+describe('a refresh whose proof is refused', () => {
+  const lapsing = { expiresAt: Date.now() - 10_000 }
+  const refusingProofs = (error: string) => (request: Seen) =>
+    request.proof
+      ? Response.json({ error }, { status: 400 })
+      : Response.json({ access_token: 'plain', token_type: 'Bearer', expires_in: 600 })
+
+  for (const error of ['invalid_dpop_proof', 'use_dpop_nonce']) {
+    it(`leaves a bound session for the next attempt after ${error}`, async () => {
+      const oauth = instance()
+      await boundSession(oauth, lapsing)
+      answer = refusingProofs(error)
+      await oauth.checkToken()
+      expect(seen.map(({ proof }) => !!proof)).toEqual([true])
+      expect(oauth.token()).toMatchObject({ access_token: 'at', refresh_token: 'r', token_type: 'DPoP' })
+    })
+
+    it(`refreshes a plain session as it was after ${error}`, async () => {
+      const oauth = instance()
+      oauth.setToken({ access_token: 'old', token_type: 'Bearer', refresh_token: 'r', ...lapsing })
+      answer = refusingProofs(error)
+      await oauth.checkToken()
+      expect(seen.map(({ proof }) => !!proof)).toEqual([true, false])
+      expect(oauth.token()).toMatchObject({ access_token: 'plain', token_type: 'Bearer' })
+      expect(oauth.token().dpop_jkt).toBeUndefined()
+    })
+  }
+
+  it('files the new key under the session it was made for, though the storage key changed meanwhile', async () => {
+    const { promise, resolve: discovered } = Promise.withResolvers<OpenIdConfiguration>()
+    const openIdConfiguration = () => promise
+    const config = { issuerPath: origin, clientId: 'c', allowInsecure: true }
+    const oauth = createOAuth({ config, storageKey: 'site-a', functions: { openIdConfiguration } })
+    oauth.setToken({ access_token: 'old', token_type: 'Bearer', refresh_token: 'r', ...lapsing })
+    answer = () => Response.json({ access_token: 'new', token_type: 'DPoP', expires_in: 600 })
+    const refreshing = oauth.checkToken()
+    await Bun.sleep(0)
+    oauth.setStorageKey('site-b')
+    discovered({ issuer: origin, token_endpoint: `${origin}/token`, dpop_signing_alg_values_supported: ['ES256'] } as OpenIdConfiguration)
+    await refreshing
+    expect(await dpopKeys.listByStorageKey('site-a')).toHaveLength(1)
+    expect(await dpopKeys.listByStorageKey('site-b')).toHaveLength(0)
+  })
+
+  it('does not write a lost key over a sign-in another tab finished meanwhile', async () => {
+    const oauth = instance()
+    oauth.setToken({ access_token: 'old', token_type: 'DPoP', refresh_token: 'r', dpop_jkt: 'gone', ...lapsing })
+    const find = spyOn(dpopKeys, 'find').mockImplementationOnce(async () => {
+      local.setItem('token', JSON.stringify({ access_token: 'theirs', token_type: 'Bearer', expiresAt: Date.now() + 600_000 }))
+      return undefined
+    })
+    try {
+      await oauth.checkToken()
+      expect(oauth.token()).toMatchObject({ access_token: 'theirs' })
+    } finally {
+      find.mockRestore()
+    }
+  })
+})
+
 describe('a key store that fails, as opposed to one without the key', () => {
   let find: ReturnType<typeof spyOn<typeof dpopKeys, 'find'>> | undefined
   afterEach(() => {
@@ -442,6 +508,16 @@ describe('a key store that fails, as opposed to one without the key', () => {
     await expect(oauth.fetch(`${origin}/api`)).rejects.toThrow('connection lost')
     expect(seen).toHaveLength(0)
     expect(oauth.token()).toMatchObject({ access_token: 'at', refresh_token: 'r' })
+  })
+
+  it('ends a callback with a reason, not a rejection', async () => {
+    const oauth = instance()
+    const url = new URL((await login(oauth)) ?? '')
+    find = spyOn(dpopKeys, 'find').mockRejectedValue(new Error('connection lost'))
+    const reloadedPage = instance()
+    await reloadedPage.oauthCallback(`${origin}/cb?code=c&state=${url.searchParams.get('state')}`)
+    expect(reloadedPage.error()).toBe('temporarily_unavailable')
+    expect(seen).toHaveLength(0)
   })
 
   it('is not waited on forever', async () => {

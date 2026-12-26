@@ -1,12 +1,13 @@
 import { afterAll, beforeEach, expect, test } from 'bun:test'
 import type { OAuth } from '@oidcraft/vue'
-import axios from 'axios'
+import axios, { type AxiosAdapter, AxiosHeaders } from 'axios'
 import { axiosInterceptors, createAxiosClient } from './index'
 
 type Seen = { method: string; body: string; proof: string | null; authorization: string | null }
 let seen: Seen[]
 let answer: (count: number) => Response
 let asked: Array<[string | undefined, string | undefined]>
+let answered: Array<[string | undefined, number]>
 let ended: number
 
 const server = Bun.serve({
@@ -25,7 +26,10 @@ const oauth = {
     asked.push([url, method?.toUpperCase()])
     return { Authorization: 'DPoP at', DPoP: `proof-${asked.length}` }
   },
-  needsNewProof: (_url, { status, headers, proof }) => status === 401 && !!headers.get('dpop-nonce') && !!proof,
+  needsNewProof: (url, { status, headers, proof }) => {
+    answered.push([url, status])
+    return status === 401 && !!headers.get('dpop-nonce') && !!proof
+  },
   onUnauthorized: (_url, _body, headers) => {
     if (!headers?.get('dpop-nonce')) ended++
   }
@@ -37,6 +41,7 @@ const refusal = () => new Response('{}', { status: 401, headers: { 'dpop-nonce':
 beforeEach(() => {
   seen = []
   asked = []
+  answered = []
   ended = 0
 })
 
@@ -110,4 +115,35 @@ test('a stream is sent once, and its own refusal is what the caller gets', async
   await expect(upload).rejects.toMatchObject({ response: { status: 401 } })
   expect(seen).toHaveLength(1)
   expect(ended).toBe(0)
+})
+
+test('a client that takes a 401 for an answer still has it repeated, and a success read for its nonce', async () => {
+  answer = count => (count === 1 ? refusal() : Response.json({ ok: true }))
+  const response = await http().get('/orders', { validateStatus: () => true })
+  expect(response.status).toBe(200)
+  expect(response.config.url).toBe('/orders')
+  expect(answered.map(([, status]) => status)).toEqual([401, 200])
+
+  answer = refusal
+  expect((await http().get('/orders', { validateStatus: () => true })).status).toBe(401)
+})
+
+test('a GET is repeated at the URL its redirect led to, anything else where it was sent', async () => {
+  const sent: Array<string | undefined> = []
+  const redirecting: AxiosAdapter = async config => {
+    const url = axios.getUri(config)
+    sent.push(url)
+    const status = sent.length === 1 ? 401 : 200
+    const headers = new AxiosHeaders(status === 401 ? { 'dpop-nonce': 'n' } : {})
+    return { data: '{}', status, statusText: '', headers, config, request: { responseURL: 'https://api.example.com/items/?page=2' } }
+  }
+  const client = createAxiosClient(oauth, { baseURL: 'https://api.example.com', adapter: redirecting })
+
+  await client.get('/items', { params: { page: 2 } })
+  expect(sent).toEqual(['https://api.example.com/items?page=2', 'https://api.example.com/items/?page=2'])
+  expect(asked.at(-1)).toEqual(['https://api.example.com/items/?page=2', 'GET'])
+
+  sent.length = 0
+  await client.post('/items', {})
+  expect(sent).toEqual(['https://api.example.com/items', 'https://api.example.com/items'])
 })

@@ -161,6 +161,14 @@ describe('completeAuthorization', () => {
     expect(token).toEqual({ ok: false, reason: 'invalid', check: 'state', message: 'Invalid state' })
   })
 
+  it('refuses a token in the redirect under `dpop: true`, beside a code or claiming to be bound (FR-L9)', async () => {
+    for (const type of ['Bearer', 'DPoP']) {
+      const source = `https://app.com/cb#access_token=at&token_type=${type}&code=c&id_token=h.p.s&state=s1`
+      const result = await completeAuthorization({ ...config, dpop: true }, source, { state: 's1' })
+      expect(result).toMatchObject({ ok: false, reason: 'invalid', check: 'token' })
+    }
+  })
+
   it('checks the nonce against the handoff on the implicit response', async () => {
     const source = 'https://app.com/cb#access_token=at&id_token=header.payload.sig&state=s1'
     const handoff = { state: 's1', nonce: 'n1' }

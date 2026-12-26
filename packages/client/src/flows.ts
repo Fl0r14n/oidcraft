@@ -54,7 +54,7 @@ const failureState = (failure: Exclude<AuthorizationResult, { ok: true }>): OAut
     return { error: failure.error, ...(failure.errorDescription && { error_description: failure.errorDescription }) }
   }
   if (failure.reason === 'invalid') return { error: failure.message }
-  return { error: 'temporarily_unavailable', error_description: 'the token endpoint did not answer' }
+  return { error: 'temporarily_unavailable', error_description: 'the sign-in could not be completed; try again' }
 }
 
 // FR-L3: an abandoned sign-in's code_verifier is kept no longer than this.
@@ -113,11 +113,12 @@ export const createFlows = (
         'cannot start the authorization flow: no authorizePath. Set it, or set issuerPath so autoconfigOauth() can discover it — and check that the discovery request succeeded.'
       )
     }
-    const exchangesCode = parameters.responseType.split(' ').includes('code')
-    if (!exchangesCode && (config() as OpenIdConfig).dpop) {
+    const responseTypes = parameters.responseType.split(' ')
+    const bindable = responseTypes.includes('code') && !responseTypes.includes('token')
+    if (!bindable && (config() as OpenIdConfig).dpop) {
       throw new DpopUnavailableError(`response_type ${parameters.responseType} returns its token without a token request to prove a key at`)
     }
-    const signer = exchangesCode ? await dpop.signerFor() : undefined
+    const signer = bindable ? await dpop.signerFor() : undefined
     const { url, handoff } = await beginAuthorization(dpop.withSigner(signer), parameters, { functions })
     saveHandoff(handoff)
     // a dead session's error is not carried into the new attempt; a live session stays until the callback replaces it
@@ -197,6 +198,15 @@ export const createFlows = (
     globalThis.history?.replaceState(globalThis.history.state, '', url.toString())
   }
 
+  /** The key a sign-in began with; `unread` when the browser's storage failed, so the code cannot be redeemed and it is reported. */
+  const handoffSigner = async (handoff: Partial<AuthorizationHandoff> | undefined) => {
+    if (!handoff?.dpop_jkt) return { signer: undefined, unread: false }
+    return dpop.findSigner(handoff.dpop_jkt).then(
+      signer => ({ signer, unread: false }),
+      () => ({ signer: undefined, unread: true })
+    )
+  }
+
   const runCallback = async (source: string | URL | Location) => {
     const { flow, parameters } = parseRedirectParameters(source as never)
     setState(parameters.state)
@@ -204,11 +214,10 @@ export const createFlows = (
       // an implicit callback after a reload still needs the discovered `jwks_uri` to verify its ID token
       await autoconfigOauth()
       const handoff = takeHandoff(parameters.state)
-      const signer = handoff?.dpop_jkt ? await dpop.findSigner(handoff.dpop_jkt) : undefined
-      const result = await completeAuthorization(dpop.withSigner(signer), source as never, handoff, {
-        functions,
-        verifyIdToken: jwt
-      })
+      const { signer, unread } = await handoffSigner(handoff)
+      const result = unread
+        ? ({ ok: false, reason: 'unreachable' } as const)
+        : await completeAuthorization(dpop.withSigner(signer), source as never, handoff, { functions, verifyIdToken: jwt })
       // A callback that failed, or that nobody started, never ends a live session: it is reported only to one with none.
       if (result?.ok) setToken(dpop.bindToken(result.token, signer))
       else if (result && !token()?.access_token) setToken(failureState(result))

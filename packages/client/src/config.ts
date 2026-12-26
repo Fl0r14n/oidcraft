@@ -47,13 +47,20 @@ export const createConfig = (cfg?: OAuthConfig) => {
     }
   }
 
+  /** What the browser resolves a relative URL against, which a `<base>` may put on another origin; none for `about:` and `file:`. */
+  const documentBase = () => {
+    const base = globalThis.document?.baseURI
+    const origin = originOf(base)
+    return origin && origin !== 'null' ? base : undefined
+  }
+
   // RFC 9700 §2.3, FR-L6: the bearer goes only to this page's origin, the provider's and `resourceOrigins`.
   // Resolved as the browser will: `//host/x` and `\\host\x` parse only against a base, and land on another origin.
   // Without a page to resolve against, a path still means this page, and anything that names a host does not.
   const isResourceUrl = (url?: string) => {
     if (!url) return true
     const page = globalThis.location?.origin && globalThis.location.origin !== 'null' ? globalThis.location.href : undefined
-    const base = page ?? THIS_PAGE
+    const base = documentBase() ?? page ?? THIS_PAGE
     if (!URL.canParse(url, base)) return false
     const target = new URL(url, base).origin
     if (!page && target === THIS_PAGE) return true

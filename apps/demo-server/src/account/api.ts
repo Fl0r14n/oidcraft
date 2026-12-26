@@ -2,7 +2,7 @@
 import type { AuthenticationResponseJSON, RegistrationResponseJSON } from '@oidcraft/provider/accounts'
 import { passwordMessages } from '@oidcraft/ui'
 import { renderSVG } from 'uqr'
-import { ACCOUNT_CLIENT_ID, callerTokenOf, json } from '../op/first-party'
+import { ACCOUNT_CLIENT_ID, checkCaller, json } from '../op/first-party'
 import { accounts, provider } from '../op/provider'
 import { provenByEmail } from './email-proof'
 
@@ -23,9 +23,9 @@ const proveSecondFactor = async (accountId: string, code: string | undefined) =>
 export const accountApi = async (request: Request, url: URL): Promise<Response | undefined> => {
   const path = url.pathname.replace(/^\/account\/api/, '')
   if (!path) return undefined
-  const token = await callerTokenOf(provider, request, ACCOUNT_CLIENT_ID)
-  const accountId = token?.accountId
-  if (!accountId) return json({ error: 'invalid_token', error_description: 'Your sign-in has ended. Sign in again.' }, 401)
+  const checked = await checkCaller(provider, request, ACCOUNT_CLIENT_ID)
+  if (!checked.ok) return checked.response
+  const { token, accountId } = checked
   const credential = await provider.config.adapter.credentials?.find(accountId)
   if (!credential) {
     return json(

@@ -98,6 +98,8 @@ export const completeAuthorization = async (
   if (failed) return failed
   if (parameters.error) return refused(parameters)
 
+  // FR-L9: a token in the redirect was bound to no key, whatever `token_type` it claims.
+  if (config?.dpop && flow === 'implicit') return invalid('token', 'The authorization endpoint answered with a token not bound by DPoP')
   const verify = verifierFor(config, verifyIdToken)
   if (flow === 'implicit') return checkIdToken({ ...parameters, type: OAuthType.IMPLICIT }, handoff, verify)
 

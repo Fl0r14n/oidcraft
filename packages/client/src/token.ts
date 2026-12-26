@@ -12,7 +12,7 @@ import {
   type OpenIdConfig
 } from '@oidcraft/core'
 import type { ConfigContext } from './config'
-import { type DpopContext, LOST_KEY, UNBOUND } from './dpop'
+import { type DpopContext, LOST_KEY, proofRefusalOf, UNBOUND } from './dpop'
 import { answeredWithin, ELAPSED } from './patience'
 import { createStorageStore, readSlot, writeSlot } from './storage'
 import { watchStore } from './store'
@@ -113,18 +113,18 @@ export const createToken = (
   }
 
   /** The key a refresh proves: the session's own, or a new one for a plain session to move to. */
-  const signerToRefresh = async (t: OAuthToken) => {
-    if (!t.dpop_jkt) return t.refresh_token ? dpop.signerFor(t) : undefined
+  const signerToRefresh = async (t: OAuthToken, slot: string) => {
+    if (!t.dpop_jkt) return t.refresh_token ? dpop.signerFor(t, slot) : undefined
     // FR-L9: a key store that failed has not lost the key, so the session waits for the next attempt.
     return dpop.findSigner(t.dpop_jkt).catch((): typeof UNREADABLE => UNREADABLE)
   }
 
   const refreshWith = async (t: OAuthToken, signer: DpopSigner | undefined) => {
     const refreshed = await functions.refresh(t, dpop.withSigner(signer))
-    // The proof was refused, not the token: a nonce that keeps changing is an outage, not the session's end.
-    if (refreshed?.error === 'use_dpop_nonce') return undefined
-    // FR-L9: a plain session moves to a key only where the provider lets it, and is refreshed as it was where it does not.
-    return signer && !t.dpop_jkt && refreshed?.error === 'invalid_dpop_proof' ? functions.refresh(t, config()) : refreshed
+    if (!signer || !proofRefusalOf({ body: refreshed })) return refreshed
+    // FR-L9: the proof was refused, not the token. A bound session waits for the next attempt; a plain one, which moves to a key
+    // only where the provider lets it, is refreshed as it was.
+    return t.dpop_jkt ? undefined : functions.refresh(t, config())
   }
 
   const checkToken = () => {
@@ -141,10 +141,13 @@ export const createToken = (
         const t = token()
         if (!isExpiringToken(t)) return
         if ((await answeredWithin(REFRESH_PATIENCE, autoconfigOauth())) === ELAPSED) return
-        const signer = await signerToRefresh(t)
+        const signer = await signerToRefresh(t, key)
         if (signer === UNREADABLE) return
         if (t.dpop_jkt && !signer) {
-          if (storageKey() === key) setToken(LOST_KEY)
+          if (storageKey() !== key) return
+          // Another tab may have signed in again while this one looked.
+          storage.reload()
+          if (token().dpop_jkt === t.dpop_jkt) setToken(LOST_KEY)
           return
         }
         const request = refreshWith(t, signer)

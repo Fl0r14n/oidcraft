@@ -46,15 +46,20 @@ export const administratorName = async (provider: Provider, accountId: string) =
   return credential && administrators().has(credential.username) ? credential.username : undefined
 }
 
-/** D-8: a live token issued to `clientId` for no resource, a DPoP-bound one only with its proof; its account, or nothing. */
-export const callerTokenOf = async (provider: Provider, request: Request, clientId: string) => {
+export const json = (body: unknown, status = 200) => Response.json(body, { status, headers: { 'cache-control': 'no-store' } })
+
+/** D-8: a live token issued to `clientId` for no resource, a DPoP-bound one only with its proof; or the 401 to answer. */
+export const checkCaller = async (provider: Provider, request: Request, clientId: string) => {
   // NFR-S6: behind a proxy the request's own URL is not the one the browser signed its DPoP proof for.
   const { pathname, search } = new URL(request.url)
   const verified = await provider.verifyAccessToken(request, { url: `${new URL(issuer()).origin}${pathname}${search}` })
-  return verified.ok && verified.token.clientId === clientId ? verified.token : undefined
+  if (verified.ok && verified.token.clientId === clientId && verified.token.accountId) {
+    return { ok: true, token: verified.token, accountId: verified.token.accountId } as const
+  }
+  // FR-L9: a refused proof is said to be one, so the client makes another instead of ending the session.
+  if (!verified.ok && (verified.reason === 'use_dpop_nonce' || verified.reason === 'invalid_dpop_proof')) {
+    return { ok: false, response: verified.response } as const
+  }
+  const response = json({ error: 'invalid_token', error_description: 'Your sign-in has ended. Sign in again.' }, 401)
+  return { ok: false, response } as const
 }
-
-export const callerOf = async (provider: Provider, request: Request, clientId: string) =>
-  (await callerTokenOf(provider, request, clientId))?.accountId
-
-export const json = (body: unknown, status = 200) => Response.json(body, { status, headers: { 'cache-control': 'no-store' } })

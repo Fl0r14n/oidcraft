@@ -56,12 +56,14 @@ Turning it on signs nobody out when done in this order:
    it, as `@oidcraft/provider` does.
 4. Later, register the client with `dpopBoundAccessTokens`, so the provider refuses it a plain token.
 
-`oauth.fetch` and the axios clients do the rest, repeating a request whose proof was refused for a nonce or for a wrong
-clock; with axios older than 1.5 that refusal reaches the caller instead. No refused proof ends the session. An HTTP client of your own takes its headers from
-`authHeaders(url, method)`, anew for every request, and on a 401 asks `needsNewProof(url, { status, headers, body, proof })`
-first, `proof` being the `DPoP` header the request went with: when it answers `true`, send the request again
-instead of calling `onUnauthorized`. `accessToken` alone is no
-longer enough to call an API.
+`oauth.fetch` and the axios clients do the rest. They repeat a request whose proof was refused for a nonce,
+for a wrong clock or, on a GET, for a redirect; with axios older than 1.5 that refusal reaches the caller
+instead. No refused proof ends the session.
+
+An HTTP client of your own takes its headers from `authHeaders(url, method)`, anew for every request. On a
+401 it asks `needsNewProof(url, { status, headers, body, proof })` first, `url` being where the answer came
+from after any redirect and `proof` the `DPoP` header that was sent: when it answers `true`, send the request
+there again instead of calling `onUnauthorized`. `accessToken` alone is no longer enough to call an API.
 
 The key belongs to one sign-in. Sites sharing an origin under different `storageKey`s each have their own,
 and signing out of one leaves the others' alone. A browser that loses the key, but not the token, ends the

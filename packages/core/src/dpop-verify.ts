@@ -97,5 +97,6 @@ export const verifyDpopJwt = async (proof: HeaderValue, expected: DpopExpectatio
   if (expected.jkt !== undefined && jkt !== expected.jkt) {
     throw new DpopProofError('this access token is bound to a different key', 'RFC 9449 §7.1')
   }
-  return { jkt, jti, nonce: typeof nonce === 'string' ? nonce : undefined, claimFor: DPOP_MAX_AGE + futureSkew }
+  // `iat` and the age are whole seconds, so a proof lives up to one second past their sum.
+  return { jkt, jti, nonce: typeof nonce === 'string' ? nonce : undefined, claimFor: DPOP_MAX_AGE + futureSkew + 1 }
 }

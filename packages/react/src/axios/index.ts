@@ -11,15 +11,23 @@ const parsed = (data: unknown) => {
   }
 }
 
-const answerOf = (error: any): DpopAnswer => {
-  const { response, config } = error ?? {}
-  const proof = config?.headers?.get('DPoP')
+const answerOf = (response: any, config: InternalAxiosRequestConfig): DpopAnswer => {
+  const proof = config.headers.get('DPoP')
   return {
     status: response?.status ?? 0,
     headers: response?.headers ?? new Headers(),
     body: parsed(response?.data),
     proof: typeof proof === 'string' ? proof : undefined
   }
+}
+
+/** The URL a redirect led a GET to; only XHR says, and anything but a GET goes back to where it was sent. */
+const redirectOf = (response: any, config: InternalAxiosRequestConfig) => {
+  const answered = response?.request?.responseURL
+  if (typeof answered !== 'string' || !answered || !/^(get|head)$/i.test(config.method ?? 'get')) return undefined
+  const sent = new URL(axios.getUri(config), globalThis.document?.baseURI)
+  sent.hash = ''
+  return answered === sent.href ? undefined : answered
 }
 
 const proving = new WeakSet<AxiosAdapter>()
@@ -30,17 +38,32 @@ const proving = new WeakSet<AxiosAdapter>()
  */
 const provingAdapter = (oauth: OAuth, chosen: InternalAxiosRequestConfig['adapter']) => {
   if ((typeof chosen === 'function' && proving.has(chosen)) || !axios.getAdapter) return chosen
-  const adapter: AxiosAdapter = async config => {
-    const url = axios.getUri(config)
+  const adapter: AxiosAdapter = async initial => {
+    let config = initial
     for (let attempt = 0; ; attempt++) {
-      try {
-        return await axios.getAdapter(chosen ?? axios.defaults.adapter, config)(config)
-      } catch (error) {
-        const spent = attempt === DPOP_RETRIES || config.data instanceof ReadableStream
-        if (spent || !oauth.needsNewProof(url, answerOf(error))) throw error
-        for (const [key, value] of Object.entries(await oauth.authHeaders(url, config.method))) {
-          config.headers.set(key, value)
-        }
+      const sent = await axios
+        .getAdapter(
+          chosen ?? axios.defaults.adapter,
+          config
+        )(config)
+        .then(
+          response => ({ response, failed: false, error: undefined }),
+          error => ({ response: error?.response, failed: true, error })
+        )
+      const redirect = redirectOf(sent.response, config)
+      const url = redirect ?? axios.getUri(config)
+      // Asked of every answer, a success too: that is where a server hands out its next nonce.
+      const renewable = oauth.needsNewProof(url, answerOf(sent.response, config))
+      if (!renewable || attempt === DPOP_RETRIES || config.data instanceof ReadableStream) {
+        if (sent.failed) throw sent.error
+        return sent.response
+      }
+      if (redirect) {
+        const { baseURL: _base, params: _params, ...rest } = config
+        config = { ...rest, url: redirect }
+      }
+      for (const [key, value] of Object.entries(await oauth.authHeaders(url, config.method))) {
+        config.headers.set(key, value)
       }
     }
   }

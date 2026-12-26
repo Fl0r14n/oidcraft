@@ -161,7 +161,7 @@ export interface OAuth {
   authHeaders: (url?: string, method?: string) => Promise<Record<string, string>>
   /** a 401 at `url`: ends the token when it went there, keeping only the body's error (FR-L6) */
   onUnauthorized: (url: string | undefined, body: unknown, headers?: DpopAnswer['headers']) => void
-  /** whether to send the request to `url` again, with new headers: its DPoP proof was refused for a nonce or for the clock (FR-L9) */
+  /** whether to send the request to `url` again, with new headers: its DPoP proof was refused for a nonce, the clock or a redirect (FR-L9) */
   needsNewProof: (url: string | undefined, answer: DpopAnswer) => boolean
   token: WritableComputedRef<OAuthToken>
   user: Ref<UserInfo | undefined>

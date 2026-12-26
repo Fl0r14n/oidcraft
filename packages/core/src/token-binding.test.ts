@@ -41,7 +41,7 @@ const check = async (over: Parameters<typeof request>[0] = {}, claims: { cnf?: u
 describe('checkTokenBinding (FR-L10)', () => {
   test('accepts a bound token with its proof, and claims the proof for as long as it is fresh', async () => {
     expect(await check()).toEqual({ ok: true, jkt })
-    expect(claimed.map(([, seconds]) => seconds)).toEqual([65])
+    expect(claimed.map(([, seconds]) => seconds)).toEqual([66])
   })
 
   test('accepts a plain token as a Bearer, and asks nothing of the replay store', async () => {

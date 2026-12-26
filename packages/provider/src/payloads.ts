@@ -93,7 +93,7 @@ export type Payloads = {
   sign_in_attempts: { generation: string; lock?: Expiring }
   password_reset: Empty
   /** Under the family id, with its grant: found by `listBy`, so one client's other sign-ins can be ended (FR-I10). */
-  family: Created & { sessionId: string }
+  family: Created & { sessionId: string; sessionBound?: true }
   /** Written before a family's tokens are deleted, so a token written into it after the sweep is caught (FR-T3). */
   revoked_family: Empty
   /** A WebAuthn challenge, under its own value, for one ceremony bound to an interaction or, for a registration, an account (FR-I8). */
@@ -102,13 +102,13 @@ export type Payloads = {
   email_sign_in: { address: string; interactionId: string; signUp?: { claims: Record<string, unknown> } }
 }
 
-/** What belongs to a person or a browser and to no client; every other kind names the client it was issued to. */
-type Clientless = 'user_code_attempts' | 'sign_in_attempts' | 'password_reset' | 'passkey_challenge' | 'revoked_family'
+/** What may belong to no client, as a logout nobody's hint came with; every other kind names the client it was issued to. */
+type Clientless = 'interaction' | 'user_code_attempts' | 'sign_in_attempts' | 'password_reset' | 'passkey_challenge' | 'revoked_family'
 
 /** One record per kind, so a union of kinds narrows on `kind`. */
 export type Stored<K extends ArtifactKind = ArtifactKind> = K extends ArtifactKind
   ? Omit<Artifact, 'kind' | 'payload' | 'clientId'> & { kind: K; payload: Payloads[K] } & (K extends Clientless
-        ? unknown
+        ? { clientId?: string }
         : { clientId: string })
   : never
 

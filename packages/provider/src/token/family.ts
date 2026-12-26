@@ -1,7 +1,7 @@
-import type { Artifact } from '@oidcraft/adapter'
+import type { Artifact, Session } from '@oidcraft/adapter'
 import type { ClientSignIn, ResolvedConfig } from '../config'
 import { OAuthError } from '../errors'
-import { type RefreshTokenPayload, readArtifact, writeArtifact } from '../payloads'
+import { type RefreshTokenPayload, readArtifact, type Stored, writeArtifact } from '../payloads'
 
 /** A refresh token's family; one issued before `family` holds `familyExpiresAt` in seconds, and lives long enough to be read (NFR-D6). */
 export const familyOf = (payload: Partial<RefreshTokenPayload> & { familyExpiresAt?: unknown }) =>
@@ -33,7 +33,11 @@ export const assertFamilyLive = async (config: ResolvedConfig, familyId: string,
 }
 
 // FR-I10: recorded before a token is written into it, so ending a client's other sign-ins finds it or `assertFamilyLive` catches it.
-export const startFamily = async (config: ResolvedConfig, signIn: ClientSignIn) => {
+export const startFamily = async (
+  config: ResolvedConfig,
+  signIn: ClientSignIn,
+  { sessionBound = false }: { sessionBound?: boolean } = {}
+) => {
   await writeArtifact(config.adapter.artifacts, {
     id: signIn.familyId,
     kind: 'family',
@@ -41,7 +45,26 @@ export const startFamily = async (config: ResolvedConfig, signIn: ClientSignIn) 
     accountId: signIn.accountId,
     grantId: signIn.grantId,
     familyId: signIn.familyId,
-    payload: { sessionId: signIn.sessionId, createdAt: Date.now() },
+    payload: { sessionId: signIn.sessionId, createdAt: Date.now(), ...(sessionBound && { sessionBound }) },
     expiresAt: Date.now() + config.ttl.refreshTokenFamily * 1000
   })
+  // After the write: a session ended meanwhile is either gone here, or its sweep saw this family (FR-T7).
+  if (!sessionBound || (await config.adapter.sessions.find(signIn.sessionId))) return
+  await revokeFamily(config, signIn)
+  throw new OAuthError('invalid_grant', {
+    description: 'the session behind this authorization ended while it was being used',
+    spec: 'FR-T7'
+  })
+}
+
+/**
+ * Ends a session and every sign-in bound to it, access tokens included; one with `offline_access` stays, and so does a device
+ * or CIBA approval's, whose session is the approver's (FR-T6, FR-T7). The session goes first, so a sign-in racing this is caught
+ * by `startFamily`.
+ */
+export const destroySession = async (config: ResolvedConfig, session: Pick<Session, 'id' | 'accountId'>) => {
+  await config.adapter.sessions.destroy(session.id)
+  const families = (await config.adapter.artifacts.listBy('accountId', session.accountId, 'family')) as Stored<'family'>[]
+  const bound = families.filter(({ payload }) => payload.sessionBound && payload.sessionId === session.id)
+  await Promise.all(bound.map(family => revokeFamily(config, family)))
 }

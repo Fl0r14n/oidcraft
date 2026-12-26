@@ -2,6 +2,7 @@ import type { Session } from '@oidcraft/adapter'
 import { randomString } from '@oidcraft/core'
 import type { ResolvedConfig } from '../config'
 import { signerFor } from '../keys/signer'
+import { destroySession } from '../token/family'
 import { subjectFor } from '../token/subjects'
 
 export type LogoutNotification = { clientId: string; uri: string; logoutToken: string }
@@ -63,6 +64,6 @@ export const logoutTokens = async (config: ResolvedConfig, session: Session): Pr
 export const endSession = async (config: ResolvedConfig, session: Session) => {
   const notifications = await logoutTokens(config, session)
   const frontChannel = await frontChannelLogouts(config, session)
-  await config.adapter.sessions.destroy(session.id)
+  await destroySession(config, session)
   return { notifications, frontChannel }
 }

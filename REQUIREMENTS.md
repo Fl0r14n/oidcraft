@@ -400,7 +400,10 @@ client renews without a third-party cookie, and a stolen session-bound token is 
 session lasts.
 
 **FR-T7** — What ends, ends what depends on it. Revoking a grant revokes its tokens. Ending a
-session ends the refresh tokens bound to it (FR-T6). Completing a password reset ends the account's
+session, by a logout or through the management API, ends the sign-ins bound to it (FR-T6) in every
+client: their refresh tokens and their access tokens. One with `offline_access` stays, and so does a
+device or CIBA approval's. A session that only expires or idles out ends the refresh tokens, and
+leaves an access token its own short lifetime. Completing a password reset ends the account's
 sessions and revokes every token issued to it, `offline_access` ones included: a reset follows a
 compromise, and a refresh token that outlives it is the compromise continuing. Deleting a client,
 through registration or the management API, revokes its tokens and grants. Deleting an account

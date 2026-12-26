@@ -133,7 +133,7 @@ const askToConfirm = async (
   await writeArtifact(config.adapter.artifacts, {
     id,
     kind: 'interaction',
-    clientId: client?.clientId ?? '',
+    ...(client && { clientId: client.clientId }),
     accountId: session.accountId,
     payload: { interactionKind: 'logout', browser, sessionId: session.id, ...(state !== null && { state }), ...(target && { target }) },
     expiresAt: Date.now() + config.ttl.interaction * 1000

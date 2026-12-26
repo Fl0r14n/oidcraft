@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { decodeProtectedHeader } from 'jose'
+import { withHashedArtifacts } from '../artifacts'
 import type { LogoutNotification } from '../index'
 import { adapter, browserOf, build, client, endSession, ISSUER, tokensFor, useFlow } from '../test-flow'
 import { SESSION_COOKIE } from './session'
@@ -239,4 +240,13 @@ describe('onSessionEnd', () => {
     expect(await adapter.sessions.listForAccount('ada')).toEqual([])
     expect(errors).toEqual([new Error('the audit log is down')])
   })
+})
+
+test('a logout that names no client is confirmed without one', async () => {
+  const provider = build()
+  const { secret } = await tokensFor(provider)
+  const asked = await provider.handle(new Request(`${ISSUER}/session/end`, { headers: { cookie: `__Host-${SESSION_COOKIE}=${secret}` } }))
+  const id = new URL(asked.headers.get('location') as string).pathname.split('/').pop() as string
+  expect(await provider.interactions.find(id)).toMatchObject({ kind: 'logout', clientId: '' })
+  expect(await withHashedArtifacts(adapter).artifacts.find('interaction', id)).not.toHaveProperty('clientId')
 })

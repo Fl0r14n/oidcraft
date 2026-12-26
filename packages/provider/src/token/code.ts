@@ -53,7 +53,7 @@ export const redeemAuthorizationCode = async (config: ResolvedConfig, client: Cl
       // The read above can be stale by now; only the atomic consume decides who redeemed it (NFR-S4).
       if (!(await config.adapter.artifacts.consume('authorization_code', code)))
         await revokeOnReplay(config, artifact, 'authorization code', client.clientId)
-      await startFamily(config, signIn)
+      await startFamily(config, signIn, { sessionBound: !artifact.payload.scopes.includes('offline_access') })
     },
     nonce: artifact.payload.nonce,
     binding,

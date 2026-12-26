@@ -86,7 +86,9 @@ window: that alternative would weaken reuse detection for every client under the
 
 A refresh token issued without `offline_access` is also bound to its session: it expires no later
 than the session and dies when the session ends, logout included, at the token, introspection and
-token exchange endpoints alike (FR-T6).
+token exchange endpoints alike (FR-T6). A logout, or ending the session through the management API,
+also revokes the access tokens of every sign-in made in it (FR-T7). An API that verifies JWT access
+tokens itself still accepts one until it expires.
 
 **Configurable?** No. FR-T3 says so in as many words. You get the exception only by putting the
 client under the FAPI 2.0 profile, which is a single switch that brings all of that profile's other

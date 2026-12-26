@@ -123,3 +123,67 @@ describe('FR-T6: a refresh token without offline_access is bound to the session'
     expect(issued.refresh_token).toBeUndefined()
   })
 })
+
+describe('FR-T7: ending a session ends the access tokens of its sign-ins', () => {
+  const active = async (provider: Provider, token: string) => {
+    const response = await provider.handle(new Request(`${ISSUER}/userinfo`, { headers: { authorization: `Bearer ${token}` } }))
+    return response.status === 200
+  }
+  const sessionId = async () => (await adapter.sessions.listForAccount('ada'))[0]?.id as string
+
+  type Issued = Awaited<ReturnType<typeof tokensFor>>
+  const ends = {
+    'a logout': (provider: Provider, { secret, id_token }: Issued) => endSession(provider, secret, id_token),
+    'the management API': async (provider: Provider) => provider.management.sessions.destroy(await sessionId())
+  }
+
+  for (const [name, end] of Object.entries(ends)) {
+    test(`${name} ends them in every client signed in through that session`, async () => {
+      await adapter.clients.upsert?.(client())
+      await adapter.clients.upsert?.(client({ clientId: 'other' }))
+      const provider = build()
+      const first = await tokensFor(provider, 'rp')
+      const second = await tokensFor(provider, 'other', undefined, { session: first.secret })
+      expect(await active(provider, first.access_token)).toBe(true)
+      expect(await active(provider, second.access_token)).toBe(true)
+
+      await end(provider, first)
+      expect(await active(provider, first.access_token)).toBe(false)
+      expect(await active(provider, second.access_token)).toBe(false)
+    })
+  }
+
+  test("another browser's sign-in stays, and so does one with offline_access", async () => {
+    await adapter.clients.upsert?.(client({ scopes: ['openid', 'profile', 'offline_access'] }))
+    const provider = build()
+    const ended = await tokensFor(provider, 'rp')
+    const offline = await tokensFor(provider, 'rp', undefined, { session: ended.secret, scope: 'openid offline_access' })
+    const elsewhere = await tokensFor(provider, 'rp')
+
+    await endSession(provider, ended.secret, ended.id_token)
+    expect(await active(provider, ended.access_token)).toBe(false)
+    expect(await active(provider, offline.access_token)).toBe(true)
+    expect(await active(provider, elsewhere.access_token)).toBe(true)
+  })
+
+  test('a code redeemed while its session ends buys nothing', async () => {
+    await adapter.clients.upsert?.(client())
+    const { artifacts } = adapter
+    const provider: Provider = build({
+      adapter: {
+        ...adapter,
+        artifacts: {
+          ...artifacts,
+          async upsert(artifact) {
+            if (artifact.kind === 'family') await provider.management.sessions.destroy(await sessionId())
+            await artifacts.upsert(artifact)
+          }
+        }
+      }
+    })
+    const issued = await tokensFor(provider, 'rp')
+    expect(issued.error).toBe('invalid_grant')
+    expect(await artifacts.listBy('accountId', 'ada', 'access_token')).toEqual([])
+    expect(await artifacts.listBy('accountId', 'ada', 'family')).toEqual([])
+  })
+})

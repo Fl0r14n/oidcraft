@@ -38,8 +38,9 @@ const extraParametersOf = (config: ResolvedConfig, raw: string) => {
 export const interactions = (config: ResolvedConfig) => ({
   async find(id: string): Promise<InteractionRequest> {
     const { artifact, payload } = await load(config, id)
-    if (payload.interactionKind === 'logout') return logoutView(id, artifact.clientId, artifact.expiresAt)
-    if ('device' in payload) return deviceView(id, artifact.clientId, payload.device, artifact.expiresAt)
+    const clientId = artifact.clientId ?? ''
+    if (payload.interactionKind === 'logout') return logoutView(id, clientId, artifact.expiresAt)
+    if ('device' in payload) return deviceView(id, clientId, payload.device, artifact.expiresAt)
     const { request, interactionKind: kind } = payload
     const client = await config.adapter.clients.find(request.clientId)
     return {

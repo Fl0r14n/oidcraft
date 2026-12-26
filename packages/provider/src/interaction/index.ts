@@ -19,6 +19,7 @@ export type InteractionAuthorizationDetail = { type: string } & Record<string, u
 export type InteractionRequest = {
   id: string
   kind: InteractionKind
+  /** Empty on a logout that named no client. */
   clientId: string
   scopes: string[]
   /** Claims the client asks for by name beyond what its scopes release; consent names each one (FR-C22). */

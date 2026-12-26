@@ -1,13 +1,12 @@
 import { beforeEach, describe, expect, test } from 'bun:test'
 import { memoryAdapter } from '@oidcraft/adapter/memory'
-import { randomString, sha256 } from '@oidcraft/core'
+import { accessTokenHash, randomString, sha256 } from '@oidcraft/core'
 import { base64url, calculateJwkThumbprint, exportJWK, generateKeyPair, SignJWT } from 'jose'
 import { withHashedArtifacts } from '../artifacts'
 import type { Adapter, Client } from '../index'
 import { createProvider, type Provider } from '../provider'
 import { SESSION_COOKIE } from '../session/session'
 import { browserOf, ISSUER, REDIRECT } from '../test-flow'
-import { accessTokenHash } from './dpop'
 
 const client = (over: Partial<Client> = {}): Client => ({
   clientId: 'rp',

@@ -11,7 +11,8 @@ thing that differs between a browser app and a confidential client.
 
 Its consumers are `@oidcraft/provider/broker`, which is a relying party at every upstream it brokers to,
 and the framework bindings — `@oidcraft/vue`, `@oidcraft/react` and `@oidcraft/angular`, through
-`@oidcraft/client`. One implementation of the protocol, not four.
+`@oidcraft/client`. One implementation of the protocol, not four. An API that verifies access tokens itself
+uses it [to check who holds them](#an-api-that-verifies-access-tokens-itself).
 
 **This package holds no state.** Storage, the token lifecycle, refresh and the derived profile are
 `@oidcraft/client`, which builds on this and which the server never sees.
@@ -70,6 +71,63 @@ configuration, which token requests then prove possession through. `@oidcraft/cl
 Left to you, deliberately: where the handoff is stored, when to refresh, and what a token means to
 your application. None of those have one right answer, and a library that picks one stops being
 usable in the case it did not pick.
+
+## An API that verifies access tokens itself
+
+Verifying the JWT says the provider issued it, not that whoever sent it may use it. When the provider
+binds tokens by DPoP, the API asks that as well:
+
+```ts
+import { accessTokenOf, checkTokenBinding } from '@oidcraft/core'
+import { createRemoteJWKSet, jwtVerify } from 'jose'
+
+const keys = createRemoteJWKSet(new URL('https://id.example.com/jwks'))
+
+const authenticate = async (request: Request) => {
+  const authorization = request.headers.get('authorization')
+  const presented = accessTokenOf(authorization) // `Bearer …` or `DPoP …`
+  if (!presented) return new Response(null, { status: 401 })
+
+  // throws for a token that is not the provider's: answer that 401 too
+  const { payload } = await jwtVerify(presented.token, keys, {
+    issuer: 'https://id.example.com',
+    audience: 'https://api.example.com',
+    typ: 'at+jwt'
+  })
+
+  const { pathname } = new URL(request.url)
+  const binding = await checkTokenBinding(
+    {
+      method: request.method,
+      url: `https://api.example.com${pathname}`, // what the browser called, not what a proxy forwarded
+      authorization,
+      dpop: request.headers.get('dpop')
+    },
+    payload,
+    { replay }
+  )
+  if (!binding.ok) return new Response(null, { status: 401, headers: { 'www-authenticate': binding.challenge } })
+  return payload
+}
+```
+
+Plain tokens pass as they did, so this can go in before any client binds one. `replay` records each proof
+once, in a store every instance of the API shares; `Adapter.replay` of any `@oidcraft` adapter is one, and so is
+Redis on its own:
+
+```ts
+const replay = {
+  claim: async (namespace: string, value: string, seconds: number) =>
+    (await redis.set(`${namespace}:${value}`, '1', { NX: true, EX: seconds })) === 'OK'
+}
+```
+
+The values are plain so that any framework's request will do: under Express or Fastify they are `req.method`,
+`req.headers.authorization` and `req.headers.dpop`. An introspection answer does in place of a JWT's claims. A
+token bound to a client certificate is refused, since this does not check one.
+
+For a browser client on another origin, CORS allows the `dpop` request header and exposes `www-authenticate`
+and `date`, by which a browser with a wrong clock corrects its proofs.
 
 ## Failure
 

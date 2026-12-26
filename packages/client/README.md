@@ -36,11 +36,11 @@ a 401 through `onUnauthorized(url, body, headers)`, which applies the same rule;
 A token in `localStorage` can be copied. Bound to a key (RFC 9449), the copy is useless: every request
 carries a proof signed with a key that stays in this browser and that no script can export.
 
-| `dpop` in `config` |                                                                                              |
-| ------------------ | -------------------------------------------------------------------------------------------- |
-| left out           | follows the provider: bound when its discovery publishes ES256, plain otherwise              |
-| `true`             | bound, or the sign-in is refused; also for endpoints set by hand, where nothing is published |
-| `false`            | never                                                                                        |
+| `dpop` in `config` |                                                                                                                                 |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------- |
+| left out           | follows the provider: bound when its discovery publishes ES256, plain otherwise                                                 |
+| `true`             | bound, or the sign-in is refused, with a `DpopUnavailableError` where no key can be used; also tried where nothing is published |
+| `false`            | never                                                                                                                           |
 
 **Every API the token goes to must accept it.** A bound token arrives as `Authorization: DPoP …` with a
 `DPoP` header. An API that knows only `Bearer` answers 401, and that signs the user out. Discovery speaks
@@ -50,12 +50,14 @@ allows the `dpop` request header in CORS, and exposes `www-authenticate`, `dpop-
 Turning it on signs nobody out when done in this order:
 
 1. Ship this version with `dpop: false`. A tab still running an older version cannot use a bound token.
-2. Make the APIs accept DPoP beside `Bearer`, and turn it on in the provider (`features: { dpop: true }`).
+2. Make the APIs accept DPoP beside `Bearer`, with `provider.verifyAccessToken` or, where they verify tokens
+   themselves, `checkTokenBinding` from `@oidcraft/core`, and turn it on in the provider (`features: { dpop: true }`).
 3. Remove `dpop: false`. Sessions already open are bound at their next refresh, where the provider allows
    it, as `@oidcraft/provider` does.
 4. Later, register the client with `dpopBoundAccessTokens`, so the provider refuses it a plain token.
 
-`oauth.fetch` and the axios clients do the rest. An HTTP client of your own takes its headers from
+`oauth.fetch` and the axios clients do the rest, repeating a request whose proof was refused for a nonce or for a wrong
+clock; with axios older than 1.5 that refusal reaches the caller instead. No refused proof ends the session. An HTTP client of your own takes its headers from
 `authHeaders(url, method)`, anew for every request, and on a 401 asks `needsNewProof(url, { status, headers, body, proof })`
 first, `proof` being the `DPoP` header the request went with: when it answers `true`, send the request again
 instead of calling `onUnauthorized`. `accessToken` alone is no

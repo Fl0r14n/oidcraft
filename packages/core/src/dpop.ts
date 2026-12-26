@@ -35,6 +35,9 @@ export type DpopSigner = {
 /** How many times a refused proof is made again: once for the clock, once for the nonce. */
 export const DPOP_RETRIES = 2
 
+/** The `ath` a proof carries beside an access token (RFC 9449 §4.2). */
+export const accessTokenHash = async (accessToken: string) => base64url.encode(await sha256(accessToken))
+
 /** A key pair whose private half no script can read out (FR-L9). */
 export const generateDpopKeys = () => generateKeyPair(DPOP_ALG, { extractable: false })
 
@@ -51,7 +54,7 @@ export const createDpopProof = async (
     jti: randomString(),
     htm: method,
     htu: `${origin}${pathname}`,
-    ...(accessToken && { ath: base64url.encode(await sha256(accessToken)) }),
+    ...(accessToken && { ath: await accessTokenHash(accessToken) }),
     ...(nonce && { nonce })
   })
     .setProtectedHeader({ typ: 'dpop+jwt', alg: DPOP_ALG, jwk: { kty, crv, x, y } as never })

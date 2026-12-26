@@ -397,7 +397,7 @@ const { clientId, subject, scopes } = verified.token
 
 Behind a proxy, pass the URL the client called as `url`, which a DPoP proof is checked against.
 Elsewhere, introspect the token as the `mcp-server` client, which only sees tokens issued for its own
-resource, or verify a JWT access token's `aud` and its binding yourself. A resource can ask for JWT
+resource, or verify a JWT access token's `aud` yourself and its binding with `checkTokenBinding` from `@oidcraft/core`. A resource can ask for JWT
 access tokens whatever the client's own format, with a lifetime of its own, and be kept to the clients
 it names; `accessTokenClaims` adds claims such as the grant id to them:
 

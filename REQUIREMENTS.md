@@ -695,7 +695,7 @@ where no provider can supply one, advertising them in discovery would be a lie (
 `@oidcraft/core`, `@oidcraft/client` and the bindings on them are the relying-party half. They work
 against any OpenID Provider, not only this one, so they may drive what this provider refuses:
 `oauthForm()` and its counterparts drive the password grant FR-C2 leaves out, for the providers that
-still accept it.
+still accept it. `@oidcraft/core` also serves an API that takes a provider's tokens (FR-L10).
 
 **FR-L1** — `@oidcraft/core` is the protocol and nothing else: discovery, the authorization request,
 the code exchange, refresh, revocation, ID token verification. No storage, no `location`, no
@@ -754,6 +754,14 @@ can be read, is made again and the request repeated. No refused proof ends the s
 refused for, since it says nothing of the token; nor does a key store that fails, as opposed to one without
 the key. A script running in the page can still have the key sign: this stops a token being taken away, not
 used in place.
+
+**FR-L10** — An API that verifies an access token itself, by the provider's keys or by introspection,
+checks who holds it with `@oidcraft/core`: `checkTokenBinding` takes the request as plain values and the
+verified token's `cnf`. A token bound by DPoP is accepted only under the DPoP scheme with a fresh proof
+for this method, URL and token, signed by its key (RFC 9449 §7.1) and never seen before; the store that
+remembers proofs is the host's to supply, because one kept in a process is no replay check for two. A token
+bound any other way is refused, not taken for a plain one, and a plain one is accepted as a Bearer. The URL
+is what the client called, which the host states (NFR-S6). The provider checks proofs by the same code.
 
 ## 11. Non-functional
 

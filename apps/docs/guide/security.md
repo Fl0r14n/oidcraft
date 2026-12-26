@@ -295,7 +295,8 @@ the host:
   (FR-L4), which any script on the page can read. See the next section.
 - **APIs that check DPoP.** The client packages bind tokens to a key in the browser wherever discovery
   publishes DPoP (FR-L9). The binding protects a token only where the API it is sent to checks the proof, and an
-  API that knows only `Bearer` refuses it and signs the user out. See
+  API that knows only `Bearer` refuses it and signs the user out. One that verifies tokens itself checks
+  proofs with `checkTokenBinding` (FR-L10), over a replay store all its instances share. See
   [the client guide](/guide/client#tokens-bound-to-this-browser-dpop).
 
 ### A content security policy for the app that signs in

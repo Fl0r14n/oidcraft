@@ -718,7 +718,7 @@ describe('registration management (RFC 7592)', () => {
       resources: {},
       createdAt: Date.now()
     }
-    await adapter.grants.upsert(grant)
+    await adapter.grants.merge(grant)
     const token = {
       id: 't1',
       kind: 'access_token' as const,

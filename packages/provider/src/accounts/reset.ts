@@ -66,9 +66,12 @@ export const createReset = (
     // new id, so a token a racing refresh writes after the sweep names a grant that is gone (FR-T3).
     for (const grant of await adapter.grants.listForAccount(accountId)) {
       await adapter.grants.destroy(grant.id)
-      await adapter.artifacts.destroyByGrantId(grant.id)
+      await adapter.artifacts.destroyBy('grantId', grant.id)
       await adapter.grants.merge({ ...grant, id: randomString() })
     }
+    // FR-C24: an identity assertion's access token has no grant. Tokens only: a sign-in waiting on this reset goes on after it.
+    for (const token of await adapter.artifacts.listBy('accountId', accountId, 'access_token'))
+      await adapter.artifacts.destroy('access_token', token.id)
   }
 
   const reset = {

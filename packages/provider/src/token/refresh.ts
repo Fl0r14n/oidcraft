@@ -42,8 +42,9 @@ export const redeemRefreshToken = async (config: ResolvedConfig, client: Client,
 
   // FR-T3: always rotate, save a FAPI client, whose token is useless without its key (FAPI 2.0 Security Profile §5.3.2.1).
   const rotate = !underFapi(config, client)
-  if (rotate && !(await config.adapter.artifacts.consume('refresh_token', presented))) {
-    await revokeOnReplay(config, artifact, 'refresh token', client.clientId)
+  const spend = async () => {
+    if (!(await config.adapter.artifacts.consume('refresh_token', presented)))
+      await revokeOnReplay(config, artifact, 'refresh token', client.clientId)
   }
 
   // FR-T3: a token that does not rotate still restarts its idle lifetime, within its family's and its session's.
@@ -60,7 +61,7 @@ export const redeemRefreshToken = async (config: ResolvedConfig, client: Client,
     binding: { jkt: bound?.jkt ?? binding.jkt, x5t: binding.x5t },
     refreshScopes: granted,
     sessionBound: artifact.payload.sessionBound === true,
-    ...(!rotate && { keepRefreshToken: presented }),
+    ...(rotate ? { spend } : { keepRefreshToken: presented }),
     family,
     audience,
     resources: artifact.payload.resources ?? [],

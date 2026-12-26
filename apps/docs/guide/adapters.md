@@ -36,7 +36,7 @@ How to pick:
   sweeping. Its `prefix` option (default `oidcraft:`) lets one Redis hold other data, or several
   issuers.
 - **The SQL adapters** use real columns and indexes for what the core looks up: `grant_id`,
-  `user_code`, `expires_at`, `account_id`, the upstream session id (FR-A5). They ship their schema
+  `family_id`, `client_id`, `account_id`, `expires_at`, the upstream session id (FR-A5). They ship their schema
   as `SQLITE_MIGRATIONS`, `POSTGRES_MIGRATIONS` and `MYSQL_MIGRATIONS`, exported from each of the
   three packages because all three query the same tables (TypeORM also gets them as migration
   classes, `TYPEORM_SQLITE_MIGRATIONS`, `TYPEORM_POSTGRES_MIGRATIONS` and
@@ -63,10 +63,17 @@ setup, is in the provider guide's [Storage](/guide/provider#storage) section; pe
 under [Before production](/guide/provider#before-production).
 
 **Expired rows.** The SQL adapters filter expiry in the query, so an expired code or token is never
-served whether or not it has been deleted (FR-T5). Deleting them is `prune(before, limit)`, a bounded sweep, on each store that grows:
-`adapter.artifacts`, `adapter.sessions` and `adapter.replay`, where every `jti` and DPoP proof leaves
-an entry. Nothing in the library calls them: the provider holds no timers (NFR-P3), so you schedule
-all three. The `KvStore`-based adapters have no `prune`; their entries carry a TTL instead.
+served whether or not it has been deleted (FR-T5). Deleting them is `adapter.prune(before, limit)`: one
+bounded sweep over artifacts, sessions and replay entries, where every `jti` and DPoP proof leaves one.
+It deletes up to `limit` rows and resolves how many, so fewer than `limit` means nothing is left.
+Nothing in the library calls it, since the provider holds no timers (NFR-P3): you schedule it, and
+repeat it until it is done.
+
+```ts
+while ((await adapter.prune?.(Date.now(), 1000)) === 1000) {}
+```
+
+The `KvStore`-based adapters have no `prune`; their entries carry a TTL instead.
 
 ## Writing a `KvStore`
 
@@ -182,19 +189,22 @@ trusts the answer rather than re-checking it.
   `find` still returns it with `consumedAt` set (FR-T3, FR-T4, NFR-S4).
 - `upsert` never writes or clears `consumedAt`. A poll that read the artifact before it was
   redeemed and writes it back must not revive it.
-- `destroyByGrantId(grantId)` removes every artifact of that grant and nothing else. Withdrawing
-  consent calls it, so it has to find them all; that is an index on `grant_id`, not a JSON search
-  (FR-A5).
-- `destroyByFamilyId(familyId)` does the same for one family: every token descending from one
-  authorization, which a replayed code or refresh token, or a revoked refresh token, ends while the
-  same app on another device keeps working (FR-T3). Migration `0005_families` adds its column and
-  index.
-- `destroyByClientId(clientId)` and `grants.destroyByClientId(clientId)` remove what a deleted client
-  held: its tokens, those of the client-credentials grant included, and the consents given to it.
-- `listByGrantId(grantId, kind)` returns the live artifacts of one kind under a grant, by the same
-  `grant_id` index. It is optional: `management.grants.endOtherSignIns` needs it to find a client's
-  other sign-ins for one account, and throws without it (FR-I10).
-- `findByUserCode` is optional; the device flow needs it (FR-C7). `prune` is optional; see above.
+- `destroyBy(key, id)` removes every artifact under one key and nothing else, and
+  `listBy(key, id, kind)` returns the live ones of one kind. Both are an index, not a JSON search
+  (FR-A5), and each key answers its own event:
+
+  | `key`       | Holds                                         | Removed when                                                          |
+  | ----------- | --------------------------------------------- | --------------------------------------------------------------------- |
+  | `grantId`   | one app's tokens for one person               | consent is withdrawn                                                  |
+  | `familyId`  | the tokens descending from one authorization  | a code or refresh token is replayed, or a refresh token revoked (FR-T3) |
+  | `clientId`  | one app's tokens for everyone                 | the client is deleted (FR-T7)                                         |
+  | `accountId` | one person's tokens in every app              | the account is deleted (FR-T7)                                        |
+
+  A client-credentials token has no grant, nor has one from an identity assertion, so the last two reach
+  what `grantId` cannot. In SQL each key is a column with an index; migration
+  `0009_artifact_indexes` adds the last. `fromKv` indexes by account what it writes from this version
+  on, and an older entry is still ended through its grant.
+- `grants.destroyByClientId(clientId)` removes the consents given to a deleted client.
 
 **`sessions`**
 
@@ -206,10 +216,11 @@ trusts the answer rather than re-checking it.
 **`grants`**
 
 - Found by id, and by `(accountId, clientId)`. Consent outlives the tokens issued under it (FR-I4).
-- One grant per `(accountId, clientId)`. An `upsert` for a pair another id already holds writes into
-  that grant, keeping its id and `createdAt`, atomically: two tabs consenting for the first time at
-  once are two writes to one grant, not a second grant and not a failed insert. The SQL adapters
-  resolve the conflict on the pair; `fromKv` claims the pair's key with `create`.
+- One grant per `(accountId, clientId)`, written only by `merge(grant)`, atomically: it adds the scopes,
+  claims and resources to the live grant of the pair, keeping its id and `createdAt`, or stores the one
+  given when there is none. Two tabs consenting at once are one grant holding both. The SQL adapters
+  compare and swap; `fromKv` takes a lock on the pair with `create`.
+- There is no replacing write. To narrow a consent, `destroy` the grant and `merge` what is left of it.
 
 **`clients`**
 
@@ -230,6 +241,9 @@ trusts the answer rather than re-checking it.
   between may hold it that long. Add a new key last, where it only verifies, and move it first, where
   it signs, once that has passed: put first at once, its tokens fail wherever the old set is held.
   The browser bindings fetch the set past the HTTP cache; a server-side client may not.
+- A key holds its `privateJwk`, or a `sign(data)` that asks wherever the key is kept.
+  [Signing keys](/guide/provider#signing-keys) has both, and a store that picks up a rotation without
+  a restart.
 
 **`replay`**
 
@@ -245,6 +259,11 @@ trusts the answer rather than re-checking it.
 - `create` writes only when neither the account nor the username exists (for a passkey, the
   credential id; for a realm, the id), and does so atomically: two sign-ups racing for one name must
   not both win, and a credential id registered to one account is never moved to another (FR-I8).
+- `update(id, changes)` writes only the fields given, to a record that exists, and resolves whether it
+  did. There is no `upsert`: writing a whole record back would undo what another writer changed since
+  it was read.
+- A credential's `username` changes through `update`, and one another account holds makes it throw,
+  leaving both accounts as they were (FR-I7).
 - `passkeys.listForAccount(accountId)` is an indexed lookup; migration `0006_passkeys` adds the
   table and its index.
 

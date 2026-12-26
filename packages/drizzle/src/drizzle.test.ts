@@ -40,14 +40,6 @@ describe('drizzle adapter', () => {
     expect(plan.map(row => row.detail).join(' ')).toContain('oidc_artifacts_grant_idx')
   })
 
-  test('the user-code lookup uses its index', async () => {
-    const { db } = await fresh()
-    const plan = (db as unknown as { all: (q: unknown) => { detail: string }[] }).all(
-      sql`explain query plan select * from oidc_artifacts where user_code = 'WDJB-MJHT'`
-    )
-    expect(plan.map(row => row.detail).join(' ')).toContain('oidc_artifacts_user_code_idx')
-  })
-
   test('an artifact is stored in real columns, not one JSON blob', async () => {
     const { db, adapter } = await fresh()
     await adapter.artifacts.upsert({
@@ -75,15 +67,15 @@ describe('drizzle adapter', () => {
       payload: {},
       expiresAt: Date.now() + 60_000
     })
-    expect(await adapter.artifacts.prune?.(Date.now(), 100)).toBe(1)
+    expect(await adapter.prune?.(Date.now(), 100)).toBe(1)
     expect((await adapter.artifacts.find('access_token', 'new'))?.id).toBe('new')
   })
 
-  test('one grant per account and client: a second id writes into the first', async () => {
+  test('one grant per account and client: a consent under a second id adds to the first', async () => {
     const { adapter } = await fresh()
     const base = { accountId: 'u1', clientId: 'c1', claims: [], resources: {}, createdAt: Date.now() }
-    await adapter.grants.upsert({ id: 'g1', scopes: ['openid'], ...base })
-    await adapter.grants.upsert({ id: 'g2', scopes: ['openid', 'profile'], ...base })
+    await adapter.grants.merge({ id: 'g1', scopes: ['openid'], ...base })
+    await adapter.grants.merge({ id: 'g2', scopes: ['openid', 'profile'], ...base })
     expect((await adapter.grants.listForAccount('u1')).map(grant => [grant.id, grant.scopes])).toEqual([['g1', ['openid', 'profile']]])
   })
 })

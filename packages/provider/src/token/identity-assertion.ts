@@ -4,7 +4,7 @@ import { audienceFor, requestedResources } from '../authorize/resources'
 import type { ResolvedConfig } from '../config'
 import { OAuthError } from '../errors'
 import { CLIENT_SIGNING_ALGS } from '../keys/algorithms'
-import { type Binding, issueAccessToken } from './access-token'
+import { type Binding, prepareAccessToken } from './access-token'
 import { subjectFor } from './subjects'
 
 export const JWT_BEARER_GRANT_TYPE = 'urn:ietf:params:oauth:grant-type:jwt-bearer'
@@ -173,11 +173,7 @@ export const redeemIdentityAssertion = async (config: ResolvedConfig, client: Cl
   const accountId = await accountFor(config, upstream, payload.sub as string)
   const scopes = scopesFor(client, payload, form)
   const audience = audienceFor(requestedResources(config, form, client.clientId), asserted)
-  // Asked here as well as at issuance, which comes after the spend (FR-C19).
-  if (audience !== undefined) requestedResources(config, new URLSearchParams({ resource: audience }), client.clientId)
-  await spend(config, client, payload)
-
-  const access = await issueAccessToken(config, {
+  const access = await prepareAccessToken(config, {
     client,
     scopes,
     binding,
@@ -185,5 +181,7 @@ export const redeemIdentityAssertion = async (config: ResolvedConfig, client: Cl
     subject: await subjectFor(config, client, accountId),
     audience
   })
+  await spend(config, client, payload)
+  await access.store()
   return { access_token: access.token, token_type: access.tokenType, expires_in: access.expiresIn, scope: scopes.join(' ') }
 }

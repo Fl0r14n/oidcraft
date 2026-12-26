@@ -33,7 +33,6 @@ export type Flow<R extends Request, P extends Polled> = {
   load(config: ResolvedConfig, id: string): Promise<{ request: R; requested: P } | undefined>
   keepClock(config: ResolvedConfig, request: R, polled: P): Promise<void>
   readAnswer(config: ResolvedConfig, request: R, requested: P): Promise<Answer | undefined>
-  writeAnswer(config: ResolvedConfig, request: R, requested: P, answer: Answer): Promise<void>
   destroyAnswer(config: ResolvedConfig, request: R, requested: P): Promise<void>
 }
 
@@ -68,11 +67,15 @@ const poll = async <R extends Request, P extends Polled>(config: ResolvedConfig,
   if (payload.status === 'pending')
     throw new OAuthError('authorization_pending', { description: 'the user has not answered yet', spec: flow.spec })
 
-  // Single-use: an approval redeems once, however many times the client polls (NFR-S4).
-  if (!(await config.adapter.artifacts.consume(flow.kind, id))) throw refuse('invalid_grant', `this ${flow.noun} was already redeemed`)
-  await config.adapter.artifacts.destroy(flow.kind, id)
-  await flow.destroyAnswer(config, request, requested)
-  return payload
+  return {
+    payload,
+    async spend() {
+      // Single-use: an approval redeems once, however many times the client polls (NFR-S4).
+      if (!(await config.adapter.artifacts.consume(flow.kind, id))) throw refuse('invalid_grant', `this ${flow.noun} was already redeemed`)
+      await config.adapter.artifacts.destroy(flow.kind, id)
+      await flow.destroyAnswer(config, request, requested)
+    }
+  }
 }
 
 /** The token request a polling client makes, ping clients included (OIDC CIBA 1.0 §10.2). */
@@ -83,7 +86,7 @@ export const redeem = async <R extends Request, P extends Polled>(
   client: Client,
   binding: Binding
 ) => {
-  const payload = await poll(config, flow, id, client.clientId)
+  const { payload, spend } = await poll(config, flow, id, client.clientId)
   if (!payload.grantId || !payload.sessionId)
     throw new OAuthError('invalid_grant', { description: `this ${flow.noun} was never approved`, spec: flow.spec })
   const grant = await config.adapter.grants.find(payload.grantId)
@@ -91,35 +94,36 @@ export const redeem = async <R extends Request, P extends Polled>(
   if (!grant || !session)
     throw new OAuthError('invalid_grant', { description: `the grant or session behind this ${flow.noun} is gone`, spec: flow.spec })
   const familyId = randomString()
-  const signIn = await startFamily(config, {
-    accountId: session.accountId,
-    clientId: client.clientId,
-    grantId: grant.id,
+  const signIn = { accountId: session.accountId, clientId: client.clientId, grantId: grant.id, familyId, sessionId: session.id }
+  const tokens = await issueTokens(config, client, grant, session, payload.scopes, {
     familyId,
-    sessionId: session.id
+    binding,
+    async spend() {
+      await spend()
+      await startFamily(config, signIn)
+    }
   })
-  return { tokens: await issueTokens(config, client, grant, session, payload.scopes, { familyId, binding }), signIn }
+  return { tokens, signIn }
 }
 
 export type Approval = { accountId: string; sessionId: string; scopes: string[] } | { denied: true }
 
 // All scopes or a denial, as in the browser (FR-I4); the session lists the client now, so ending it reaches its tokens (FR-C11).
-export const answer = async <R extends Request, P extends Polled>(
+export const answer = async (
   config: ResolvedConfig,
-  flow: Flow<R, P>,
-  request: R,
-  requested: P,
+  asked: { clientId: string; scopes: string[] },
   outcome: Approval,
+  write: (answer: Answer) => Promise<void>,
   expectedAccountId?: string | undefined
 ) => {
   if ('denied' in outcome) {
-    await flow.writeAnswer(config, request, requested, { status: 'denied', scopes: requested.scopes })
+    await write({ status: 'denied', scopes: asked.scopes })
     return false
   }
-  const scopes = await assertApproval(config, requested.scopes, outcome, expectedAccountId)
-  await config.adapter.sessions.addClient(outcome.sessionId, request.clientId)
-  const grant = await recordConsent(config, outcome.accountId, request.clientId, scopes)
-  await flow.writeAnswer(config, request, requested, {
+  const scopes = await assertApproval(config, asked.scopes, outcome, expectedAccountId)
+  await config.adapter.sessions.addClient(outcome.sessionId, asked.clientId)
+  const grant = await recordConsent(config, outcome.accountId, asked.clientId, scopes)
+  await write({
     status: 'approved',
     scopes,
     accountId: outcome.accountId,

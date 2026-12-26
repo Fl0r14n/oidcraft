@@ -112,8 +112,8 @@ describe('memory adapter', () => {
     const expiresAt = Date.now() + 60_000
     for (const id of ['f1', 'f2'])
       await adapter.artifacts.upsert({ id, kind: 'family', clientId: 'rp', grantId: 'g', familyId: id, payload: {}, expiresAt })
-    await adapter.artifacts.destroyByFamilyId('f1')
-    expect((await adapter.artifacts.listByGrantId?.('g', 'family'))?.map(family => family.id)).toEqual(['f2'])
+    await adapter.artifacts.destroyBy('familyId', 'f1')
+    expect((await adapter.artifacts.listBy('grantId', 'g', 'family')).map(family => family.id)).toEqual(['f2'])
     const indexed: string[] = []
     for await (const { key } of kv.scan('grant-index/g/family/')) indexed.push(key)
     expect(indexed).toEqual(['grant-index/g/family/f2'])

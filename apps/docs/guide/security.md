@@ -215,7 +215,7 @@ reads.
 
 ### The library never decides who is an administrator
 
-FR-M1: the management API over clients, grants, sessions, keys and upstreams is a set of functions
+FR-M1: the management API over clients, grants, sessions, accounts, keys and upstreams is a set of functions
 the host mounts behind its own authentication. oidcraft has no notion of an admin user, an admin
 role or an admin scope. Every write through it emits an audit event, as do a replayed token and a
 failed client authentication, and the host decides where audit events go (FR-M3).
@@ -254,7 +254,9 @@ not:
   and for a lifetime under five minutes. Without the audience check, any provider a client talks to
   could replay that client's assertions at the others (FR-C4).
 - **Key rotation (NFR-S7).** Verification keys outlive the signing key by at least the longest token
-  lifetime, so a rotation never invalidates a live token (FR-C10).
+  lifetime, so a rotation never invalidates a live token (FR-C10). A leaked key is the exception: take
+  it out at once, and every token it signed stops verifying. A key kept in a KMS cannot be copied off a
+  server at all ([Signing keys](/guide/provider#signing-keys)).
 - **Nothing bearer at rest (NFR-S11).** Codes, access and refresh tokens, device codes, pushed
   request references, registration access tokens and reset tokens are stored under a SHA-256 of
   their value, so a copy of the database redeems nothing. So is a client secret used with

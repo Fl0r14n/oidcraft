@@ -154,9 +154,8 @@ describe('management.grants.endOtherSignIns (FR-I10)', () => {
     expect((await refresh(only.refresh_token)).status).toBe(200)
   })
 
-  test('refuses an adapter that cannot list a grant’s sign-ins', async () => {
-    const { listByGrantId: _, ...artifacts } = adapter.artifacts
-    const blind = build({ adapter: { ...adapter, artifacts } })
-    await expect(blind.management.grants.endOtherSignIns({ grantId: 'g', familyId: 'f' })).rejects.toThrow(/listByGrantId/)
+  test('an adapter that cannot list a grant’s sign-ins is refused at construction', () => {
+    const { listBy: _, ...artifacts } = adapter.artifacts
+    expect(() => build({ adapter: { ...adapter, artifacts } as typeof adapter })).toThrow(/listBy/)
   })
 })

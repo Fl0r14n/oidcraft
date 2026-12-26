@@ -79,7 +79,7 @@ export type Payloads = {
   access_token: AccessTokenPayload
   refresh_token: RefreshTokenPayload
   device_code: DevicePayload
-  /** The person's answer to a device request, under its user code. */
+  /** What a device asks of a person, and then their answer, under the code they type. */
   user_code: Answer
   pushed_authorization_request: { params: string }
   /** The request, and the person's answer beside it under `<auth_req_id>:answer`. */
@@ -92,7 +92,7 @@ export type Payloads = {
   /** Failed sign-ins at one account from one address, written by `./accounts`; a lock outlives the generation it ended (G-9). */
   sign_in_attempts: { generation: string; lock?: Expiring }
   password_reset: Empty
-  /** Under the family id, with its grant: found by `listByGrantId`, so one client's other sign-ins can be ended (FR-I10). */
+  /** Under the family id, with its grant: found by `listBy`, so one client's other sign-ins can be ended (FR-I10). */
   family: Created & { sessionId: string }
   /** Written before a family's tokens are deleted, so a token written into it after the sweep is caught (FR-T3). */
   revoked_family: Empty
@@ -110,13 +110,4 @@ export type Stored<K extends ArtifactKind = ArtifactKind> = K extends ArtifactKi
 export const readArtifact = async <K extends ArtifactKind>(store: ArtifactStore, kind: K, id: string) =>
   (await store.find(kind, id)) as Stored<K> | undefined
 
-declare const stored: unique symbol
-
-/** NFR-S11: an id as the store holds it, already hashed, which `writeArtifact` refuses: written back, it would be hashed twice. */
-export type StoredId = string & { readonly [stored]: true }
-
-export const readByUserCode = async (store: ArtifactStore, userCode: string) =>
-  (await store.findByUserCode?.(userCode)) as (Stored<'device_code'> & { id: StoredId }) | undefined
-
-export const writeArtifact = <A extends Stored>(store: ArtifactStore, artifact: A extends { id: StoredId } ? never : A) =>
-  store.upsert(artifact as unknown as Artifact)
+export const writeArtifact = (store: ArtifactStore, artifact: Stored) => store.upsert(artifact as unknown as Artifact)

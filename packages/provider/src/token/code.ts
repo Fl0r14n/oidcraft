@@ -44,21 +44,17 @@ export const redeemAuthorizationCode = async (config: ResolvedConfig, client: Cl
 
   await verifyChallenge(form.get('code_verifier'), artifact.payload.codeChallenge)
   const audience = audienceFor(requestedResources(config, form, client.clientId), artifact.payload.resources ?? [])
-  // The read above can be stale by now; only the atomic consume decides who redeemed it (NFR-S4).
-  if (!(await config.adapter.artifacts.consume('authorization_code', code)))
-    await revokeOnReplay(config, artifact, 'authorization code', client.clientId)
-
   const { grant, session } = await loadGrantAndSession(config, artifact)
   const familyId = artifact.familyId ?? randomString()
-  const signIn = await startFamily(config, {
-    accountId: session.accountId,
-    clientId: client.clientId,
-    grantId: grant.id,
-    familyId,
-    sessionId: session.id
-  })
+  const signIn = { accountId: session.accountId, clientId: client.clientId, grantId: grant.id, familyId, sessionId: session.id }
   const tokens = await issueTokens(config, client, grant, session, artifact.payload.scopes, {
     familyId,
+    async spend() {
+      // The read above can be stale by now; only the atomic consume decides who redeemed it (NFR-S4).
+      if (!(await config.adapter.artifacts.consume('authorization_code', code)))
+        await revokeOnReplay(config, artifact, 'authorization code', client.clientId)
+      await startFamily(config, signIn)
+    },
     nonce: artifact.payload.nonce,
     binding,
     authorizationDetails: artifact.payload.authorizationDetails,

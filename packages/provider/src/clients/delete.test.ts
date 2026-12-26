@@ -11,9 +11,9 @@ test('deleting a client destroys its grants before its tokens', async () => {
     adapter: {
       ...adapter,
       grants: { ...adapter.grants, destroyByClientId: async (id: string) => void order.push(`grants:${id}`) },
-      artifacts: { ...adapter.artifacts, destroyByClientId: async (id: string) => void order.push(`artifacts:${id}`) }
+      artifacts: { ...adapter.artifacts, destroyBy: async (key: string, id: string) => void order.push(`artifacts:${key}:${id}`) }
     }
   } as unknown as ResolvedConfig
   await deleteClient(config, 'rp')
-  expect(order).toEqual(['grants:rp', 'artifacts:rp'])
+  expect(order).toEqual(['grants:rp', 'artifacts:clientId:rp'])
 })

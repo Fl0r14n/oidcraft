@@ -125,7 +125,7 @@ describe('account linking', () => {
   test('a created account whose id a local account holds is refused', async () => {
     const adapter = await fresh()
     const now = Date.now()
-    await adapter.credentials.upsert({ accountId: 'ada', username: 'ada', claims: {}, failedAttempts: 0, createdAt: now, updatedAt: now })
+    await adapter.credentials.create({ accountId: 'ada', username: 'ada', claims: {}, failedAttempts: 0, createdAt: now, updatedAt: now })
     await expect(linkIdentity(adapter, identity(), { createAccount: async () => 'ada' })).rejects.toThrow(/already holds/)
     expect(await adapter.identities.find('entra', 'up-1')).toBeUndefined()
   })

@@ -130,6 +130,27 @@ describe('identity assertion grants (FR-C24)', () => {
     expect(await adapter.grants.findByAccountAndClient('ada', 'rp')).toBeUndefined()
   })
 
+  // FR-T7: no grant reaches this token, so what ends an account has to find it by the account.
+  test('deleting the account ends the token', async () => {
+    const { access_token } = await (await redeem(idJag())).json()
+    await provider.management.accounts.destroy('ada')
+    expect(await introspect(access_token)).toEqual({ active: false })
+    expect(await errorOf(await redeem(idJag()))).toBe('access_denied')
+  })
+
+  // NFR-D7: the IdP hands an assertion out once; one spent by a request that failed would need a new sign-in there.
+  test('a failure to sign leaves the assertion to be redeemed', async () => {
+    const keys = await adapter.keys.list()
+    const broken = keys.map(({ kid, alg, publicJwk }) => ({ kid, alg, publicJwk, sign: () => Promise.reject(new Error('KMS is down')) }))
+    await adapter.clients.upsert?.(withBearer({ accessTokenFormat: 'jwt' }))
+    const assertion = await idJag()
+    configure({ adapter: { ...adapter, keys: { list: async () => broken } } })
+    expect((await redeem(assertion)).status).toBe(500)
+    configure()
+    expect((await redeem(assertion)).status).toBe(200)
+    expect((await redeem(assertion)).status).toBe(400)
+  })
+
   test('the trust is asked with the unverified iss, tenant and aud_tenant, and the client', async () => {
     await redeem(idJag({ aud_tenant: 'workspace-1' }))
     expect(asked).toHaveLength(1)

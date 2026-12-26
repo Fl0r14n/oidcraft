@@ -465,13 +465,71 @@ offers the sign-in only when the token endpoint is on the issuer's registrable d
 Claude signs itself, in beta, carry an opaque `sub` and are not accepted. Each redemption is an
 access token and nothing more: no refresh token, no ID token, no consent remembered for later.
 
+## Signing keys
+
+The first key of an algorithm signs and the others only verify, so a rotation signs nobody out. Where
+the keys live is yours to choose, and both kinds can be in one set.
+
+**In a secrets manager.** `reloadingKeyStore` reads them again every minute, so a change needs no
+restart:
+
+```ts
+import { reloadingKeyStore } from '@oidcraft/adapter'
+
+const keys = reloadingKeyStore(async () => JSON.parse(await readSecret('oidc-keys')), {
+  every: 60, // seconds
+  onError: error => alert('the signing keys could not be read; the last ones stay in use', error)
+})
+```
+
+**In a KMS.** The private key never reaches your server, so nobody who breaks into it can copy the key.
+`externalKey` takes the public key and a function that signs. With AWS KMS:
+
+```ts
+import { externalKey, staticKeyStore } from '@oidcraft/adapter'
+import { GetPublicKeyCommand, KMSClient, SignCommand } from '@aws-sdk/client-kms'
+
+const kms = new KMSClient()
+const kmsKey = async (KeyId: string, alg: string, SigningAlgorithm: 'ECDSA_SHA_256' | 'RSASSA_PKCS1_V1_5_SHA_256') => {
+  const { PublicKey } = await kms.send(new GetPublicKeyCommand({ KeyId }))
+  return externalKey({
+    alg,
+    publicKey: PublicKey!,
+    sign: async data => {
+      // The digest, not the data: KMS takes at most 4096 bytes, and a token can be longer.
+      const Message = new Uint8Array(await crypto.subtle.digest('SHA-256', data as BufferSource))
+      return (await kms.send(new SignCommand({ KeyId, Message, MessageType: 'DIGEST', SigningAlgorithm }))).Signature!
+    }
+  })
+}
+
+const keys = staticKeyStore([
+  await kmsKey(ES256_KEY_ID, 'ES256', 'ECDSA_SHA_256'), // key spec ECC_NIST_P256
+  await kmsKey(RS256_KEY_ID, 'RS256', 'RSASSA_PKCS1_V1_5_SHA_256') // key spec RSA_2048
+])
+```
+
+Name a key by its id or ARN, never an alias: an alias moved to a new key signs with one the published
+set does not have, and oidcraft refuses to issue what its own public key does not verify. Each token
+is one call to the KMS, so a sign-in with an ID token and a JWT access token is two. While it is down
+sign-ins fail, but nothing is used up: a refresh works again once it is back.
+
+**Rotating**, in either: add the new key last, where it only verifies; once an hour or so has passed,
+and with it every cached copy of `/jwks`, move it first, where it signs; remove the old one when the
+longest-lived token it signed has expired. AWS does not rotate signing keys by itself, so this is a job
+you schedule. **If a key leaked**, take it out at once instead: everything it signed stops verifying, and
+people sign in again. A verifier that cached `/jwks` trusts it for up to that hour more.
+
+To move from a secret to a KMS, do the same: the KMS key last, then first, then the old key out.
+
 ## Before production
 
 - **Keys.** The memory adapter generates signing keys when you pass none, and every restart signs
   everyone out; the other adapters take a key store and generate nothing. Generate a key set once,
   keep it as a secret, and pass it in:
   `staticKeyStore([await generateKey('ES256'), await generateKey('RS256')])` from `@oidcraft/adapter`, persisted as JSON. An
-  RS256 key is required: every OpenID provider must offer one.
+  RS256 key is required: every OpenID provider must offer one. Rotating without a restart, and keys
+  in a KMS, are under [Signing keys](#signing-keys).
 - **https.** The issuer must be `https`, except on `localhost`.
 - **Rate limiting.** oidcraft limits what only it can count: wrong device codes per address, and
   failed passwords and second-factor codes per account and address. Limiting requests per address at the token,
@@ -485,8 +543,12 @@ access token and nothing more: no refresh token, no ID token, no consent remembe
   sign-out. At an endpoint, a hook that throws is reported to `onError` and the logout it followed
   stands; through `provider.management`, every hook still runs and the first error reaches you.
 - **Administration.** `provider.management` has functions, not routes, for clients, grants,
-  sessions, keys and linked identities, with audit events through `onAudit`. Who may call them is
+  sessions, accounts, keys and linked identities, with audit events through `onAudit`. Who may call them is
   your decision: oidcraft never decides who is an administrator.
+- **Deleting an account.** `provider.management.accounts.destroy(accountId)` ends its sessions, consents
+  and tokens in every client, and removes its credential, passkeys and linked identities where the
+  adapter holds them. With an `AccountStore` of your own, delete your record first, so nobody signs in
+  meanwhile. A JWT access token an API verifies offline works until it expires.
 - **Security events.** `onAudit` also hears a replayed code or refresh token (`token.replay`, with
   the grant whose tokens it revoked and `detail.presentedBy`, the client that presented it) and a failed client authentication
   (`client.authentication_failed`). Route them to whatever alerts you.

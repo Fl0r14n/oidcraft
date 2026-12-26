@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, setSystemTime, test } from 'bun:test'
+import { derToRaw } from '@oidcraft/adapter'
 import { memoryAdapter } from '@oidcraft/adapter/memory'
 import { base64url } from 'jose'
 import { createAccounts, generateSecretKey, type PasswordHasher } from './index'
 import type { AuthenticationResponseJSON, RegistrationResponseJSON } from './passkeys'
-import { derToRaw } from './webauthn'
 
 const hasher: PasswordHasher = {
   async hash(password) {
@@ -375,9 +375,7 @@ describe('passkey sign-in', () => {
 
   test('a locked or deleted account does not sign in by passkey', async () => {
     const { accounts, adapter, device } = await enrolled()
-    const credential = await adapter.credentials.find('ada')
-    if (!credential) throw new Error('no credential')
-    await adapter.credentials.upsert({ ...credential, lock: { expiresAt: Date.now() + 60_000 } })
+    expect(await adapter.credentials.update('ada', { lock: { expiresAt: Date.now() + 60_000 } })).toBe(true)
     const options = await accounts.passkeys.authenticationOptions('interaction-1')
     expect(await accounts.passkeys.authenticate('interaction-1', await device.get(options))).toEqual({ ok: false, reason: 'invalid' })
     await adapter.credentials.destroy('ada')

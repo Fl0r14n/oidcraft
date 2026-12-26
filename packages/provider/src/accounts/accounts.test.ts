@@ -225,9 +225,8 @@ describe('passwords', () => {
   test('a new password, or a reset, leaves the host’s suspension in place', async () => {
     const { adapter, accounts } = await setup()
     await accounts.signUp({ username: 'ada', password: 'correct horse' })
-    const credential = await adapter.credentials.find('id-ada')
     const suspended = { expiresAt: Date.now() + 3_600_000 }
-    await adapter.credentials.upsert({ ...(credential as NonNullable<typeof credential>), lock: suspended })
+    await adapter.credentials.update('id-ada', { lock: suspended })
     await accounts.setPassword('id-ada', 'battery staple')
     const issued = await accounts.reset.issue('ada')
     await accounts.reset.complete(issued?.token as string, 'another staple')
@@ -400,8 +399,8 @@ describe('password reset', () => {
     const { adapter, accounts } = await setup()
     await accounts.signUp({ username: 'ada', password: 'correct horse' })
     const grant = { id: 'g1', accountId: 'id-ada', clientId: 'rp', scopes: ['openid'], claims: [], resources: {}, createdAt: Date.now() }
-    await adapter.grants.upsert(grant)
-    await adapter.grants.upsert({ ...grant, id: 'g2', accountId: 'someone-else' })
+    await adapter.grants.merge(grant)
+    await adapter.grants.merge({ ...grant, id: 'g2', accountId: 'someone-else' })
     const token = { clientId: 'rp', payload: {}, expiresAt: Date.now() + 60_000 }
     await adapter.artifacts.upsert({ ...token, id: 'offline', kind: 'refresh_token', accountId: 'id-ada', grantId: 'g1' })
     await adapter.artifacts.upsert({ ...token, id: 'access', kind: 'access_token', accountId: 'id-ada', grantId: 'g1' })
@@ -418,6 +417,23 @@ describe('password reset', () => {
     expect(kept?.scopes).toEqual(['openid'])
     expect(kept?.id).not.toBe('g1')
     expect(await adapter.grants.find('g1')).toBeUndefined()
+  })
+
+  // FR-C24: an identity assertion's token has no grant to be found by; the sign-in the person left to reset their password goes on.
+  test('revokes a token that has no grant, and leaves the sign-in waiting on the reset', async () => {
+    const { adapter, accounts } = await setup()
+    await accounts.signUp({ username: 'ada', password: 'correct horse' })
+    const held = { clientId: 'rp', payload: {}, expiresAt: Date.now() + 60_000 }
+    await adapter.artifacts.upsert({ ...held, id: 'mcp', kind: 'access_token', accountId: 'id-ada' })
+    await adapter.artifacts.upsert({ ...held, id: 'theirs', kind: 'access_token', accountId: 'someone-else' })
+    await adapter.artifacts.upsert({ ...held, id: 'step-up', kind: 'interaction', accountId: 'id-ada' })
+
+    const issued = await accounts.reset.issue('ada')
+    await accounts.reset.complete(issued?.token as string, 'battery staple')
+
+    expect(await adapter.artifacts.find('access_token', 'mcp')).toBeUndefined()
+    expect(await adapter.artifacts.find('access_token', 'theirs')).toBeDefined()
+    expect(await adapter.artifacts.find('interaction', 'step-up')).toBeDefined()
   })
 
   test('a token sets the password once and ends the sessions the old one opened', async () => {

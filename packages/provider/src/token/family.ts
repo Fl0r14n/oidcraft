@@ -18,8 +18,8 @@ export const revokeFamily = async (config: ResolvedConfig, artifact: Pick<Artifa
       payload: {},
       expiresAt: Date.now() + config.ttl.refreshTokenFamily * 1000
     })
-    await config.adapter.artifacts.destroyByFamilyId(artifact.familyId)
-  } else if (artifact.grantId) await config.adapter.artifacts.destroyByGrantId(artifact.grantId)
+    await config.adapter.artifacts.destroyBy('familyId', artifact.familyId)
+  } else if (artifact.grantId) await config.adapter.artifacts.destroyBy('grantId', artifact.grantId)
 }
 
 /**
@@ -29,7 +29,7 @@ export const revokeFamily = async (config: ResolvedConfig, artifact: Pick<Artifa
 export const assertFamilyLive = async (config: ResolvedConfig, familyId: string, grantId: string) => {
   const revoked = await readArtifact(config.adapter.artifacts, 'revoked_family', familyId)
   if (!revoked && (await config.adapter.grants.find(grantId))) return
-  await config.adapter.artifacts.destroyByFamilyId(familyId)
+  await config.adapter.artifacts.destroyBy('familyId', familyId)
   throw new OAuthError('invalid_grant', { description: 'this authorization was revoked while it was being used', spec: 'RFC 9700 §4.14.2' })
 }
 
@@ -45,5 +45,4 @@ export const startFamily = async (config: ResolvedConfig, signIn: ClientSignIn) 
     payload: { sessionId: signIn.sessionId, createdAt: Date.now() },
     expiresAt: Date.now() + config.ttl.refreshTokenFamily * 1000
   })
-  return signIn
 }

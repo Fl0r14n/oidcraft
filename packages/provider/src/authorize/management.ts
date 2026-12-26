@@ -17,7 +17,7 @@ export const grantManagement = (config: ResolvedConfig) => ({
   async revoke(grantId: string) {
     // The grant goes first: a token written after the sweep finds it gone (`assertFamilyLive`).
     await config.adapter.grants.destroy(grantId)
-    await config.adapter.artifacts.destroyByGrantId(grantId)
+    await config.adapter.artifacts.destroyBy('grantId', grantId)
     await audit(config, 'grant.revoke', { grantId })
   },
 
@@ -28,9 +28,7 @@ export const grantManagement = (config: ResolvedConfig) => ({
    * delivered through `onLogout` as well.
    */
   async endOtherSignIns(signIn: Pick<ClientSignIn, 'grantId' | 'familyId'>) {
-    const { artifacts } = config.adapter
-    if (!artifacts.listByGrantId) throw new Error('adapter.artifacts has no listByGrantId, which ending other sign-ins needs (FR-I10)')
-    const families = (await artifacts.listByGrantId(signIn.grantId, 'family')) as Stored<'family'>[]
+    const families = (await config.adapter.artifacts.listBy('grantId', signIn.grantId, 'family')) as Stored<'family'>[]
     const kept = families.find(family => family.id === signIn.familyId)
     // FR-I10: only what started before it, so of two sign-ins ending each other at once the newer stands.
     const ended = kept ? families.filter(family => older(family, kept)) : []

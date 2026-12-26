@@ -1,10 +1,11 @@
-import { calculateJwkThumbprint, exportJWK, generateKeyPair } from 'jose'
-import type { ActiveKey, KeyStore } from './adapter'
+import { calculateJwkThumbprint, exportJWK, generateKeyPair, importSPKI } from 'jose'
+import type { ActiveKey, ExternalKey, KeyStore, LocalKey } from './adapter'
+import { derToRaw } from './der'
 import { ConfigurationError } from './errors'
+import type { Seconds } from './types'
 
-/** Keys from configuration: the production path, where nothing is generated behind the operator's back. */
-export const staticKeyStore = (keys: ActiveKey[]): KeyStore => {
-  if (!keys.length) throw new ConfigurationError(['staticKeyStore was given no keys; the provider cannot sign anything (FR-C10)'])
+const assertKeys = (keys: ActiveKey[]) => {
+  if (!keys?.length) throw new ConfigurationError(['the key store was given no keys; the provider cannot sign anything (FR-C10)'])
   for (const key of keys) {
     if (!key.kid) throw new ConfigurationError(['every key needs a kid, or a verifier cannot tell them apart during rotation'])
     if (!key.alg)
@@ -13,11 +14,88 @@ export const staticKeyStore = (keys: ActiveKey[]): KeyStore => {
   if (!keys.some(key => key.alg === 'RS256')) {
     throw new ConfigurationError(['the key set has no RS256 key; every OpenID Provider must sign with RS256 (FR-T1, OIDC Core §15.1)'])
   }
+}
+
+/** Keys from configuration: the production path, where nothing is generated behind the operator's back. */
+export const staticKeyStore = (keys: ActiveKey[]): KeyStore => {
+  assertKeys(keys)
   return { list: async () => keys }
 }
 
+export type ReloadingKeyStoreOptions = {
+  /** How long a set is served before it is read again, 60 seconds unless said: how soon a rotation, or a leaked key's removal, takes hold. */
+  every?: Seconds
+  /** A read that failed. The keys last read stay in use, so without this a removal that never arrived goes unnoticed. */
+  onError?: (error: unknown) => void
+}
+
+/** Keys the host keeps where they change, a secrets manager or a database, read again without a restart (FR-C10). */
+export const reloadingKeyStore = (load: () => Promise<ActiveKey[]>, { every = 60, onError }: ReloadingKeyStoreOptions = {}): KeyStore => {
+  let held: ActiveKey[] | undefined
+  let staleAt = 0
+  let reading: Promise<ActiveKey[]> | undefined
+
+  const read = async () => {
+    try {
+      const keys = await load()
+      assertKeys(keys)
+      held = keys
+    } catch (error) {
+      if (!held) throw error
+      await Promise.resolve(error)
+        .then(onError)
+        .catch(() => undefined)
+    }
+    staleAt = Date.now() + every * 1000
+    return held
+  }
+
+  const readOnce = () => {
+    reading ??= read().finally(() => {
+      reading = undefined
+    })
+    return reading
+  }
+
+  return { list: async () => (held && Date.now() < staleAt ? held : readOnce()) }
+}
+
+export type ExternalKeyOptions = {
+  alg: string
+  /** DER SubjectPublicKeyInfo, as a KMS returns a public key. */
+  publicKey: Uint8Array
+  /** Signs `data`, hashing it as `alg` says. An ECDSA signature may come back DER-encoded or as r ‖ s. */
+  sign: (data: Uint8Array) => Promise<Uint8Array>
+  /** The key's RFC 7638 thumbprint unless said. */
+  kid?: string
+}
+
+/** Bytes in each half of an ECDSA signature (RFC 7518 §3.4). */
+const ECDSA_SIZES: Record<string, number> = { ES256: 32, ES384: 48, ES512: 66 }
+
+const pemOf = (spki: Uint8Array) => `-----BEGIN PUBLIC KEY-----\n${btoa(String.fromCharCode(...spki))}\n-----END PUBLIC KEY-----`
+
+/** A key that signs where it is kept, such as in AWS KMS: the provider asks for signatures and never holds the private half (FR-C10). */
+export const externalKey = async ({ alg, publicKey, sign, kid }: ExternalKeyOptions): Promise<ExternalKey> => {
+  const pub = await exportJWK(await importSPKI(pemOf(publicKey), alg, { extractable: true }))
+  const id = kid ?? (await calculateJwkThumbprint(pub))
+  const size = ECDSA_SIZES[alg]
+  return {
+    kid: id,
+    alg,
+    publicJwk: { ...pub, kid: id, alg, use: 'sig' },
+    async sign(data) {
+      const signature = await sign(data)
+      if (!size || signature.length === size * 2) return signature
+      const raw = derToRaw(signature, size)
+      if (!raw) throw new Error(`key ${id} returned a signature that is neither DER nor ${size * 2} bytes of r ‖ s`)
+      return raw
+    }
+  }
+}
+
 /** Development and tests only: every restart generates a new key, which signs everyone out. */
-export const generateKey = async (alg = 'ES256'): Promise<ActiveKey> => {
+export const generateKey = async (alg = 'ES256'): Promise<LocalKey> => {
   const { privateKey, publicKey } = await generateKeyPair(alg, { extractable: true })
   const priv = await exportJWK(privateKey)
   const pub = await exportJWK(publicKey)
@@ -26,7 +104,7 @@ export const generateKey = async (alg = 'ES256'): Promise<ActiveKey> => {
 }
 
 // One RSA key per process: generating one costs ~50ms, and tests build a store per provider.
-let generatedRsa: Promise<ActiveKey> | undefined
+let generatedRsa: Promise<LocalKey> | undefined
 
 /** `alg` signs by default; an RS256 key is added beside it, because the provider must always offer one (FR-T1). */
 export const generatedKeyStore = async (alg = 'ES256') => {

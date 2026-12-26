@@ -46,10 +46,10 @@ export const mysqlTables = (database?: string) => {
     t => [
       primaryKey({ columns: [t.kind, t.id] }),
       index('oidc_artifacts_grant_idx').on(t.grantId),
-      index('oidc_artifacts_user_code_idx').on(t.userCode),
       index('oidc_artifacts_expiry_idx').on(t.expiresAt),
       index('oidc_artifacts_client_idx').on(t.clientId),
-      index('oidc_artifacts_family_idx').on(t.familyId)
+      index('oidc_artifacts_family_idx').on(t.familyId),
+      index('oidc_artifacts_account_idx').on(t.accountId)
     ]
   )
 

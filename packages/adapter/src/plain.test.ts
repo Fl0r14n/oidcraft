@@ -36,14 +36,18 @@ describe('toPlainStore', () => {
 })
 
 describe('toPlainAdapter', () => {
-  test('every store, a class adapter whose stores are getters included, is made plain', () => {
+  test('every store and method, a class adapter whose stores are getters included, is made plain', async () => {
     class Adapter {
       readonly #counter = new Doubled()
       get counter() {
         return this.#counter
       }
+      async prune() {
+        return this.#counter.twice()
+      }
     }
-    const plain = { ...toPlainAdapter(new Adapter()) } as { counter: Doubled }
+    const plain = { ...toPlainAdapter(new Adapter()) } as { counter: Doubled; prune(): Promise<number> }
     expect(({ ...plain.counter } as Doubled).twice()).toBe(2)
+    expect(await plain.prune()).toBe(4)
   })
 })

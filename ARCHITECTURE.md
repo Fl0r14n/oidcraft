@@ -154,7 +154,7 @@ warning rather than a type error in the host. An adapter peering on the provider
 version matrix per adapter.
 
 `@oidcraft/adapter` carries behaviour, not only types: `fromKv`, the memory adapter, the suite, the
-key stores (`staticKeyStore`, `generateKey`, `generatedKeyStore`) and the `ConfigurationError` they
+key stores (`staticKeyStore`, `reloadingKeyStore`, `externalKey`, `generateKey`, `generatedKeyStore`) and the `ConfigurationError` they
 throw, which the provider re-exports. What the protocol does with keys — choosing the signing key,
 the JWKS body — stays in the provider.
 
@@ -165,7 +165,7 @@ all naming the method `tokenEndpointAuthMethod`. Scope is the exception: core ke
 string the bindings' users pass, the provider keeps `scopes` as the list it stores and compares.
 
 The SQL schema is not contract — only the three SQL adapters read it — so it is `@oidcraft/sql`,
-private, and each compiles in its own copy, as it does the row mapping (`@oidcraft/sql/rows`: JSON as
+private, and each compiles in its own copy, as it does the row mapping (in `@oidcraft/sql/store`: JSON as
 text, times as epoch milliseconds) and the stores themselves (`@oidcraft/sql/store`). Every store is
 written once there, as statements per dialect whose slots are a value or a table; an ORM adapter
 supplies `execute`, which binds the values its own way, names each table as its own table definitions
@@ -322,26 +322,37 @@ the one place rotation is skipped (FR-T3).
 `packages/adapter/src/adapter.ts` is the contract, published as `@oidcraft/adapter` (§2.1). Storage
 is **a set of narrow capability stores**, not one table keyed by a model-name string:
 
-| Store                 | Holds                                                                                                            |
-| --------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| `ClientStore`         | Registered clients. `upsert`, `destroy` and `list` are optional — omitting them disables DCR at runtime (FR-C9). |
-| `ArtifactStore`       | Codes, access and refresh tokens, device codes, PAR and CIBA requests. Revoked by grant, family and client.      |
-| `SessionStore`        | The end-user's authenticated session at the OP, including its upstream provenance (FR-F6).                       |
-| `GrantStore`          | Durable consent to scopes and named claims. Survives token revocation (FR-I4), not its client (FR-T7).           |
-| `AccountStore`        | The host's users. Claims are resolved per request, never cached at login (FR-C5).                                |
-| `KeyStore`            | Signing keys, newest first (FR-C10).                                                                             |
-| `ReplayGuard`         | One-shot values (NFR-S5).                                                                                        |
-| `LinkedIdentityStore` | `(upstream, subject) → account` links. Optional; only brokering deployments need it.                             |
+| Store                 | Holds                                                                                                             |
+| --------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `ClientStore`         | Registered clients. `upsert`, `destroy` and `list` are optional — omitting them disables DCR at runtime (FR-C9).  |
+| `ArtifactStore`       | Codes, access and refresh tokens, device codes, PAR and CIBA requests. Revoked by grant, family, client, account. |
+| `SessionStore`        | The end-user's authenticated session at the OP, including its upstream provenance (FR-F6).                        |
+| `GrantStore`          | Durable consent to scopes and named claims. Survives token revocation (FR-I4), not its client (FR-T7).            |
+| `AccountStore`        | The host's users. Claims are resolved per request, never cached at login (FR-C5).                                 |
+| `KeyStore`            | Signing keys, newest first, each held here or signing where it is kept (FR-C10).                                  |
+| `ReplayGuard`         | One-shot values (NFR-S5).                                                                                         |
+| `LinkedIdentityStore` | `(upstream, subject) → account` links. Optional; only brokering deployments need it.                              |
 
-The record-holding stores — clients, artifacts, sessions, grants, identities — share one shape,
-`EntityStore<T, Id>`: `find`, `upsert` and `destroy`, with a composite key passed as arguments
-(`artifacts.find(kind, id)`). Each adds only the lookups the protocol needs indexed. Sessions,
-credentials and passkeys are `UpdatableStore<T, Key>` besides: `update(id, fields)` writes only the
-fields given, to a record that exists, and never the `Key` fields that identify it, so two writers
-changing different fields of one record both land — a session updated in place by a sign-in and
-`addClient`, a lockout and a recovery code spent. `AccountStore`,
-`KeyStore` and `ReplayGuard` keep their own shapes: the host's users read-only, signing keys newest
-first, and one atomic claim.
+Each store is its own type with every method written out, so what an adapter has to implement is read in
+one place; the names are shared (§9.3), the types are not. A composite key is passed as arguments
+(`artifacts.find(kind, id)`), and each store has only the lookups the protocol needs indexed. How a record is
+written follows from who writes it:
+
+| Written by                 | Records                                  | Because                                                 |
+| -------------------------- | ---------------------------------------- | ------------------------------------------------------- |
+| `upsert`, the whole record | clients, artifacts, sessions, identities | one writer holds the whole record                       |
+| `create`, then `update`    | credentials, passkeys, realms            | two writers may each change a field, and both must land |
+| `merge`                    | grants                                   | a consent adds to the last one and never replaces it    |
+
+`update(id, changes)` writes only the fields given, to a record that exists, and never those that
+identify it: a lockout and a recovery code spent both land, and so do a realm renamed and disabled. A
+session has it too, for a use that renews it while `addClient` adds to its list. `Adapter.prune(before, limit)` is one sweep
+over whatever expires, not one per store, so a host cannot sweep one and forget another (NFR-P3).
+
+Both implementations are laid out alike, one file per store: `packages/adapter/src/kv/` over
+`access.ts` (JSON records, index pointers and a lock over a `KvStore`), and `packages/sql/src/stores/`
+over `database.ts` (the statements each store is made of, once for all three dialects), each file with
+its own keys or its row mapping. The conformance suite is split the same way.
 
 `Adapter` is what a custom adapter implements: the seven stores every provider reads, with
 `identities`, `credentials`, `passkeys` and `realms` optional. An entry point that needs one says so in its type
@@ -367,16 +378,16 @@ destroys the `Grant` before it sweeps its tokens. Every write into a family read
 and sweeps again if either says revoked: either the writer sees the mark, or the sweep, which follows
 the mark, sees the write. No store needs a transaction for it. A family is recorded when it starts, as a
 `family` artifact under its grant written before any token, with the moment it started, so
-`management.grants.endOtherSignIns` finds a client's other sign-ins for an account with the optional
-`listByGrantId` and revokes, the same way, each that started before the one it was given (FR-I10).
+`management.grants.endOtherSignIns` finds a client's other sign-ins for an account with
+`artifacts.listBy` and revokes, the same way, each that started before the one it was given (FR-I10).
 
 **No bearer credential reaches an adapter as itself (NFR-S11).** `createProvider` wraps the
 `ArtifactStore` it is given (`src/artifacts.ts`), so each bearer artifact is stored under the
 SHA-256 of its value and a copy of the database redeems nothing — one wrapper in the provider rather
 than a rule for five adapters to remember. Unsalted, because each value is 288 random bits. A record
-found by its value comes back carrying that value; one found another way — a device request by its
-user code — carries the stored id and is never written back, which is why the answer to a device
-request is a record of its own. A registration access token is hashed the same way on the client
+found by its value comes back carrying that value; one listed by another key carries the stored id and
+is never written back. What a person is asked by a device, and their answer, is a record of its own
+under the user code, which names no device code, so a poll never writes it (FR-C7). A registration access token is hashed the same way on the client
 record. A JWT access token's `jti` is what its record is stored under a hash of: the JWT finds the
 record once its signature verifies, the `jti` presented bare finds nothing (FR-T2).
 
@@ -387,8 +398,8 @@ Registration and the management API return a generated secret once; a hashed one
 (`management.clients.rotateSecret`). A host-chosen secret is hashed as given, unsalted, so it is only
 as strong as the host made it.
 
-The Drizzle adapter's tests assert with `explain query plan` that revoking by grant and looking up a
-user code hit an index rather than scanning — what the blob shape below cannot do.
+The Drizzle and Kysely adapters' tests assert with `explain query plan` that revoking by grant hits an
+index rather than scanning — what the blob shape below cannot do.
 
 ### 4.1 Why not `oidc-provider`'s shape
 
@@ -400,12 +411,16 @@ call site.
 
 Splitting by capability makes each payload a real type, lets a relational adapter use real columns
 and indexes (FR-A5), and lets a deployment implement only what it uses. `KvStore` (FR-A3) keeps the
-simple case simple: an `EntityStore` of `{ key, value, ttl }` entries plus `scan`, `create` and
-`destroyIf`, from which `fromKv` derives the rest. The last two carry the hard requirement — each
+simple case simple: `find`, `scan`, `upsert`, `create`, `destroy` and `destroyIf` over
+`{ key, value, ttl }` entries, from which `fromKv` derives the rest. `create` and `destroyIf` carry the hard requirement — each
 must be atomic — because every single-use rule is that one write, and a lock is released by that one
 delete. `destroyIf` is its own required method, not a second argument to `destroy`: an
 implementation that ignored an optional argument would still type-check and delete unconditionally.
 Redis `SET NX`, a Durable Object or a single-process `Map` qualify; Workers KV does not.
+
+The token endpoint makes and signs everything first, then consumes what was presented, then writes:
+`prepareAccessToken` returns a `store`, and `issueTokens` takes a `spend` it calls between the two
+(NFR-D7). Consuming first would turn a KMS that is down into a replayed refresh token.
 
 `consume` and `claim` are atomic in every adapter for the same reason: each returns whether _this_
 caller won, and the protocol trusts that answer rather than an earlier read. The SQL adapters use a
@@ -441,14 +456,56 @@ since TypeORM's own is `VALUES(col)`. No row count is read where it could change
 counts matched rows as affected by default and a host may turn that off, so insert-if-absent catches
 duplicate-key error 1062, every conditional `UPDATE` excludes a row it would not change, and a merge
 that adds nothing returns before writing. `ON DUPLICATE KEY UPDATE` answers a clash on any unique
-key, so the one table with two, `oidc_credentials`, is upserted by key instead: a username taken by
-another account fails rather than rewriting that account's row. Every table is `utf8mb4_0900_bin`,
+key, so the one table with two, `oidc_credentials`, is only ever inserted or updated: a username taken
+by another account fails rather than rewriting that account's row. Every table is `utf8mb4_0900_bin`,
 since every id compares case-sensitively and MySQL's default collations do not, and exactly:
 `utf8mb4_bin` pads with spaces, so `rp ` found the client `rp`. MariaDB has the collation from 11.4.5. Keys are sized `varchar`,
 each index under InnoDB's 3072 bytes; a passkey's credential id, up to 1364 characters, is `ascii`
 to fit, and the replay guard stores a SHA-256 of each value, since a client chooses its `jti`'s
 length. A prune is `DELETE … ORDER BY expires_at LIMIT n`, as MySQL refuses a `LIMIT` in an `IN`
 subquery.
+
+### 4.3 Data model
+
+An account is the host's: storage holds its id and never the person (FR-I7's credentials aside, for a
+host that keeps local accounts). A session says a browser is signed in, a grant that an account
+allowed a client, and a family is one sign-in to one client, from which its tokens descend.
+
+```mermaid
+erDiagram
+  ACCOUNT ||--o| CREDENTIAL : "signs in with"
+  ACCOUNT ||--o{ PASSKEY : "signs in with"
+  ACCOUNT ||--o{ IDENTITY : "is linked to"
+  ACCOUNT ||--o{ SESSION : "is signed in by"
+  ACCOUNT ||--o{ GRANT : consents
+  CLIENT ||--o{ GRANT : "is allowed by"
+  SESSION }o--o{ CLIENT : "signed in to"
+  GRANT ||--o{ FAMILY : "one per sign-in"
+  SESSION ||--o{ FAMILY : "started in"
+  FAMILY ||--o{ TOKEN : "code, access, refresh"
+```
+
+| Table              | Unique by                        | Refers to                                                                            |
+| ------------------ | -------------------------------- | ------------------------------------------------------------------------------------ |
+| `oidc_clients`     | `client_id`                      |                                                                                      |
+| `oidc_sessions`    | `id`                             | account; upstream session (`idp`, `upstream_session_id`); its `clients`, a JSON list |
+| `oidc_grants`      | `id`; `account_id` + `client_id` | account, client                                                                      |
+| `oidc_artifacts`   | `kind` + `id`                    | client; account, grant and family where it has one                                   |
+| `oidc_identities`  | `provider` + `subject`           | account; `provider` is the upstream                                                  |
+| `oidc_credentials` | `account_id`; `username`         | account                                                                              |
+| `oidc_passkeys`    | `credential_id`                  | account                                                                              |
+| `oidc_replay`      | `namespace` + `value`            |                                                                                      |
+| `oidc_realms`      | `id`                             | nothing: each realm has storage of its own (§7.1)                                    |
+
+- **`oidc_artifacts` holds everything that expires on its own**: families (`kind` is `family`) and
+  their tokens, and the likes of device codes, interactions and password resets. They share one
+  life — written, perhaps consumed once, expired — so they share one store. The session a family or a
+  token belongs to is in its `payload`, not a column: it is only ever read from the artifact.
+- **There are no foreign keys.** Accounts may live in another database, and a `KvStore` has none, so
+  the provider ends what depends on what ended (FR-T7), by the indexed ids above.
+- **Not every token has a grant.** One from an identity assertion has an account and a client and no
+  consent, which is why ending an account's tokens goes by `accountId`; a client credentials token
+  has only its client.
 
 ## 5. Identity brokering
 
@@ -876,12 +933,14 @@ only; a protocol verb such as _revoke_ is the provider's, which decides what a d
 | `list()`, `listBy<Key>(…)`, `listForAccount(id)` | every match (`list` may page)           | an array, or a page |
 | `upsert(record)`                                 | writes, unconditionally                 | nothing             |
 | `create(record)`                                 | writes only what is absent, atomically  | whether it wrote    |
-| `update(id, fields)`                             | writes only those fields, never creates | whether it existed  |
+| `update(id, changes)`                            | writes only those fields, never creates | whether it existed  |
 | `destroy(id)`, `destroyBy<Key>(…)`               | deletes, unconditionally                | nothing             |
 | `destroyIf(key, value)`                          | deletes only that value, atomically     | whether it deleted  |
 
 The atomic operations one store's job needs keep their own verb — `consume`, `claim`, `merge`,
-`addClient` — and `prune(before, limit)` is every bounded sweep. A conditional operation is its own
+`addClient` — and `prune(before, limit)` is the adapter's one bounded sweep. A store its records are found in
+by several keys takes the key as an argument, `artifacts.destroyBy('grantId', id)`, rather than a
+method for each. A conditional operation is its own
 required method, never an optional argument to an unconditional one: an implementation that ignored
 the argument would still type-check and do the unconditional thing.
 
@@ -948,7 +1007,7 @@ precedes typecheck because the apps resolve `@oidcraft/provider` through its exp
 - **Adapter conformance** — `adapterConformance(create, { implements })`, the published
   `@oidcraft/adapter/conformance` entry, is one suite every adapter runs, covering the queries the
   protocol needs: expiry enforced by storage, `kind` as part of an artifact's identity, revocation
-  by grant and by family removing that and nothing else, lookup by user code and by upstream
+  by grant, family, client and account removing that and nothing else, lookup by upstream
   session, prune, and the replay guard admitting a value once. An adapter that passes it is
   interchangeable with the others (FR-A4). It returns plain `{ name, run }` checks that throw, so a
   third-party adapter runs it under any runner (FR-A6); checks for `identities`, `credentials`,

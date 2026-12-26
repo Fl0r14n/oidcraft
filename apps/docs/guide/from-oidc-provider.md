@@ -133,7 +133,7 @@ oidcraft splits storage by capability instead (FR-A2). `ClientStore`, `ArtifactS
 `SessionStore`, `GrantStore`, `AccountStore`, `KeyStore` and `ReplayGuard` are required, plus
 optional stores for brokering, local accounts and realms. Each method's payload is a real type, and
 a relational adapter gets real columns and indexes for the queries the protocol makes: revoke by
-grant, find by user code, expire a range (FR-A5).
+grant, revoke by account, expire a range (FR-A5).
 [ARCHITECTURE.md §4.1](/reference/architecture#_4-1-why-not-oidc-provider-s-shape) explains why:
 implementations of the single-class shape tend to end up as one `(kind, id, payload)` table, where
 those queries run against JSON extraction instead of an index.
@@ -158,7 +158,7 @@ password reset, sign-up and email sign-in (FR-I7–FR-I9). It is optional: bring
 ### Administration
 
 oidcraft has a management API over clients, grants,
-sessions, keys and upstreams, as functions you mount behind your own authentication. Every write
+sessions, accounts, keys and upstreams, as functions you mount behind your own authentication. Every write
 emits an audit event (FR-M1, FR-M3). Several issuers in one process are available through
 `createRealms` and never forced on you (FR-M4).
 

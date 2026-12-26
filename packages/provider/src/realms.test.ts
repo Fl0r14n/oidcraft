@@ -187,6 +187,15 @@ describe('realms', () => {
     expect(await realms.get('acme')).toBeDefined()
   })
 
+  // FR-M4: each writes only its own fields, so a rename that read the realm before it was disabled does not serve it again.
+  test('a rename racing a disable leaves the realm disabled', async () => {
+    const { realms } = await setup()
+    await realms.management.create({ id: 'acme' })
+    await Promise.all([realms.management.disable('acme'), realms.management.update('acme', { displayName: 'ACME' })])
+    expect(await realms.management.find('acme')).toMatchObject({ enabled: false, displayName: 'ACME' })
+    await expect(realms.management.enable('nope')).rejects.toThrow('realm nope does not exist')
+  })
+
   test('an update rebuilds the provider from the new record', async () => {
     const { realms, configured } = await setup()
     await realms.management.create({ id: 'acme', displayName: 'Acme' })
@@ -211,9 +220,9 @@ describe('realms', () => {
   test('another process rebuilds when the record changes but its updatedAt does not', async () => {
     const { realms, options, configured } = await setup()
     const other = createRealms({ ...options, revalidate: 0 })
-    const created = await realms.management.create({ id: 'acme', settings: { plan: 'free' } })
+    await realms.management.create({ id: 'acme', settings: { plan: 'free' } })
     await other.get('acme')
-    await options.store.upsert({ ...created, settings: { plan: 'pro' } })
+    await options.store.update('acme', { settings: { plan: 'pro' } })
     await other.get('acme')
     expect(configured.filter(id => id === 'acme')).toHaveLength(2)
   })

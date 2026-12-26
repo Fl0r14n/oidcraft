@@ -49,7 +49,7 @@ describe('kysely adapter', () => {
       payload: {},
       expiresAt: Date.now() + 60_000
     })
-    expect(await adapter.artifacts.prune?.(Date.now(), 100)).toBe(1)
+    expect(await adapter.prune?.(Date.now(), 100)).toBe(1)
     expect((await adapter.artifacts.find('access_token', 'new'))?.id).toBe('new')
   })
 })

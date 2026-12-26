@@ -77,8 +77,32 @@ in the `claims` parameter (FR-C22) refuses a login that reports less, but nothin
 - **What FR-C24 leaves out, on purpose until a deployment needs it:** an assertion bound by `cnf`
   (draft §9.11, and its `jwt-dpop` grant type) is refused rather than checked; Claude's own beta
   assertions, whose `sub` is opaque, are not accepted, since only an email would find their account;
-  and with no `Grant` recorded, a password reset or `grants.revoke` does not reach the tokens, which
-  live at most the access-token lifetime — `artifacts.destroyByAccountId` would close that.
+  and with no `Grant` recorded, `grants.revoke` does not reach the tokens, which live at most the
+  access-token lifetime. A password reset and a deleted account do, by `accountId`.
+
+- **The path to 1.0 of `core`, `adapter` and the provider, together:** the two gaps in the adapter are closed (2026-12-26,
+  below); then both deployments run on it for a few weeks, the provider is load-tested, and
+  the storage packages follow.
+
+- **Account deletion, keys that sign elsewhere and a smaller adapter: what the next release has to say.** Built 2026-12-26.
+  - `ArtifactStore` has `destroyBy(key, id)` and `listBy(key, id, kind)`, both required, in place of `destroyByGrantId`,
+    `destroyByFamilyId`, `destroyByClientId` and the optional `listByGrantId`; `key` is also `accountId` now (FR-T7). An
+    adapter a host wrote fails to compile, and to start, until it has them: `adapter` goes to 0.5.0, and the storage
+    packages, which peer on it, go with it.
+  - Gone from the contract: `upsert` of grants (`merge`), credentials, passkeys and realms (`create`, `update`), and
+    `artifacts.findByUserCode`, since a device request is its own `user_code` record from the start (FR-C7). A credential's
+    `username` changes through `update`. The types `EntityStore` and `UpdatableStore`
+    are gone: each store is written out in full, with `Changes` for what an `update` takes.
+  - `adapter.prune(before, limit)` sweeps every store, in place of a `prune` on artifacts, sessions and replay. A host that
+    calls those stops compiling; one in JavaScript that calls them as `prune?.()` sweeps nothing until it is changed.
+  - A device code waiting for its approval during the update is not found by its user code: the person starts again.
+  - Migration `0009_artifact_indexes` adds an index by account and drops the one on `user_code`. Run it before the release:
+    without it a password reset scans. The column `user_code` is no longer written and stays, since a server of the
+    release before writes it; drop it in the release after (NFR-D6).
+  - `ActiveKey` is a `LocalKey` or an `ExternalKey` (FR-C10): code that reads `privateJwk` off one checks for `sign` first.
+  - Tokens are signed before what was presented is spent (NFR-D7): `accessTokenClaims` and `accounts.claims` now run
+    before the consume, so also for a redemption that then loses a race.
+  - Not tried against a real AWS KMS: the tests sign with WebCrypto and answer in DER, as KMS does.
 
 - **DPoP in the client packages (FR-L9): what the next release has to say, and what it leaves out.** Built 2026-12-26.
   - An app that leaves `dpop` out follows its provider. Where discovery publishes DPoP, updating the client binds tokens,

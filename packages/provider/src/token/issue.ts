@@ -5,7 +5,7 @@ import type { ResolvedConfig } from '../config'
 import { OAuthError } from '../errors'
 import { type SignIn, type Stored, writeArtifact } from '../payloads'
 import { findLiveSession } from '../session/session'
-import { type Binding, confirmationOf, issueAccessToken } from './access-token'
+import { type Binding, confirmationOf, prepareAccessToken } from './access-token'
 import { assertFamilyLive } from './family'
 import { mintIdToken } from './id-token'
 import { subjectFor } from './subjects'
@@ -20,6 +20,7 @@ export const issueTokens = async (
   scopes: string[],
   {
     familyId,
+    spend,
     nonce,
     binding = {},
     authorizationDetails,
@@ -33,6 +34,8 @@ export const issueTokens = async (
   }: {
     /** FR-T3: the authorization these tokens descend from, carried through every rotation. */
     familyId: string
+    /** NFR-D7: uses up what the client presented, once everything that can fail short of storage has succeeded. */
+    spend?: () => Promise<void>
     nonce?: string | undefined
     binding?: Binding
     authorizationDetails?: unknown[] | undefined
@@ -52,12 +55,9 @@ export const issueTokens = async (
     claims?: RequestedClaims | undefined
   }
 ) => {
-  // FR-C11: logout notifies the session's clients, so each one signed in is listed; addClient never revives an ended session.
-  if (!session.clients.includes(client.clientId)) await config.adapter.sessions.addClient(session.id, client.clientId)
-
   // FR-C18: what this client is told the user is called, which may not be the local account id.
   const subject = await subjectFor(config, client, session.accountId)
-  const access = await issueAccessToken(config, {
+  const access = await prepareAccessToken(config, {
     client,
     scopes,
     binding,
@@ -71,6 +71,22 @@ export const issueTokens = async (
     claims: claims?.userinfo
   })
   const accessToken = access.token
+
+  // No ID token without openid (OIDC Core §3.1.2.1); one for a resource carries the scope claims UserInfo cannot release (§5.4, FR-C5).
+  // A token for a resource cannot be presented at UserInfo, so what was named for UserInfo travels here too (FR-C22.1).
+  const named = audience ? [...new Set([...(claims?.idToken ?? []), ...(claims?.userinfo ?? [])])] : (claims?.idToken ?? [])
+  const released =
+    scopes.includes('openid') && (audience || named.length)
+      ? await config.adapter.accounts.claims(session.accountId, audience ? scopes : [], named)
+      : undefined
+  const idToken = scopes.includes('openid')
+    ? await mintIdToken(config, { client, session, subject, nonce, accessToken, claims: released })
+    : undefined
+
+  await spend?.()
+  // FR-C11: logout notifies the session's clients, so each one signed in is listed; addClient never revives an ended session.
+  if (!session.clients.includes(client.clientId)) await config.adapter.sessions.addClient(session.id, client.clientId)
+  await access.store()
 
   const publicClient = client.tokenEndpointAuthMethod === 'none'
   const refreshCnf = publicClient ? confirmationOf(binding) : undefined
@@ -105,17 +121,6 @@ export const issueTokens = async (
       expiresAt: Math.min(now + config.ttl.refreshToken * 1000, familyEnd, sessionEnd)
     })
   }
-
-  // No ID token without openid (OIDC Core §3.1.2.1); one for a resource carries the scope claims UserInfo cannot release (§5.4, FR-C5).
-  // A token for a resource cannot be presented at UserInfo, so what was named for UserInfo travels here too (FR-C22.1).
-  const named = audience ? [...new Set([...(claims?.idToken ?? []), ...(claims?.userinfo ?? [])])] : (claims?.idToken ?? [])
-  const released =
-    scopes.includes('openid') && (audience || named.length)
-      ? await config.adapter.accounts.claims(session.accountId, audience ? scopes : [], named)
-      : undefined
-  const idToken = scopes.includes('openid')
-    ? await mintIdToken(config, { client, session, subject, nonce, accessToken, claims: released })
-    : undefined
 
   // The access token's own write checked this already; the refresh token was written after it (RFC 9700 §4.14.2).
   if (refreshToken && refreshToken !== keepRefreshToken) await assertFamilyLive(config, familyId, grant.id)

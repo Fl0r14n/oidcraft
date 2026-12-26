@@ -367,9 +367,9 @@ export const publicUrl = (config: ResolvedConfig, request: Request) => `${config
 /** What the contract makes required of each store the provider reads: checked at construction, not at the first request (NFR-D2). */
 const REQUIRED_METHODS: Record<string, string[]> = {
   clients: ['find'],
-  artifacts: ['find', 'upsert', 'destroy', 'consume', 'destroyByGrantId', 'destroyByFamilyId', 'destroyByClientId'],
+  artifacts: ['find', 'upsert', 'destroy', 'consume', 'destroyBy', 'listBy'],
   sessions: ['find', 'upsert', 'destroy', 'update', 'listForAccount', 'addClient'],
-  grants: ['find', 'upsert', 'destroy', 'findByAccountAndClient', 'listForAccount', 'destroyByClientId', 'merge'],
+  grants: ['find', 'destroy', 'findByAccountAndClient', 'listForAccount', 'destroyByClientId', 'merge'],
   accounts: ['find', 'claims'],
   keys: ['list'],
   replay: ['claim']
@@ -485,10 +485,6 @@ export const resolveConfig = (config: ProviderConfig): ResolvedConfig => {
     problems.push(`profile ${String(config.profile)} is not one this provider knows`)
   if (config.profile === 'fapi2') {
     problems.push(...fapiProviderProblems({ features, ttl, clientAuthMethods, clientCertificate: capabilities.clientCertificate }))
-  }
-
-  if (features.deviceFlow && !adapter?.artifacts.findByUserCode) {
-    problems.push('features.deviceFlow needs an adapter whose artifacts store implements findByUserCode (FR-C7)')
   }
 
   if (problems.length) throw new ConfigurationError(problems)

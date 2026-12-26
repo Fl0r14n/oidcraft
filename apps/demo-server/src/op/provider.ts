@@ -41,10 +41,7 @@ const adapter = forgetConsent ? forgettingConsent(withAccounts) : withAccounts
 
 // Expired rows are never served (FR-T5); sweeping them only reclaims the space, in bounded batches (NFR-P3).
 const sweep = async () => {
-  const now = Date.now()
-  await adapter.artifacts.prune?.(now, 1000)
-  await adapter.sessions.prune?.(now, 1000)
-  await adapter.replay.prune?.(now, 1000)
+  while ((await adapter.prune?.(Date.now(), 1000)) === 1000) {}
 }
 setInterval(() => void sweep().catch(error => console.error('[prune]', error)), 10 * 60_000).unref()
 

@@ -9,11 +9,11 @@ force an adapter release.
 bun add @oidcraft/adapter
 ```
 
-| entry                           | what                                                                                                             |
-| ------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| `@oidcraft/adapter`             | `Adapter` and its stores, the records (`Client`, `Session`, `Grant`…), `fromKv`, `staticKeyStore`, `generateKey` |
-| `@oidcraft/adapter/memory`      | `memoryAdapter`, for development and tests: everything dies with the process                                     |
-| `@oidcraft/adapter/conformance` | `adapterConformance`, the shared suite as plain checks, for any test runner                                      |
+| entry                           | what                                                                                                                                                 |
+| ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@oidcraft/adapter`             | `Adapter` and its stores, the records (`Client`, `Session`, `Grant`…), `fromKv`, `staticKeyStore`, `reloadingKeyStore`, `externalKey`, `generateKey` |
+| `@oidcraft/adapter/memory`      | `memoryAdapter`, for development and tests: everything dies with the process                                                                         |
+| `@oidcraft/adapter/conformance` | `adapterConformance`, the shared suite as plain checks, for any test runner                                                                          |
 
 For a real database: [`@oidcraft/drizzle`](https://www.npmjs.com/package/@oidcraft/drizzle),
 [`@oidcraft/kysely`](https://www.npmjs.com/package/@oidcraft/kysely),

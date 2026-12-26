@@ -185,6 +185,8 @@ describe('NFR-S11: no bearer credential is stored as itself', () => {
     const provider = build({ features: { deviceFlow: true } })
     const started = await (await post(provider, '/device/authorize', { scope: 'openid profile' })).json()
     await expectHashed('device_code', started.device_code)
+    const asked = await adapter.artifacts.find('user_code', started.user_code.replace('-', ''))
+    expect(asked?.payload).toEqual({ status: 'pending', scopes: ['openid', 'profile'] })
 
     const { cookie } = await tokensFor(provider)
     const session = await provider.session(new Request(ISSUER, { headers: { cookie } }))

@@ -26,10 +26,10 @@ export const artifacts = sqliteTable(
     primaryKey({ columns: [table.kind, table.id] }),
     // Revocation is a range delete over this, not a scan (FR-A5).
     index('oidc_artifacts_grant_idx').on(table.grantId),
-    index('oidc_artifacts_user_code_idx').on(table.userCode),
     index('oidc_artifacts_expiry_idx').on(table.expiresAt),
     index('oidc_artifacts_client_idx').on(table.clientId),
-    index('oidc_artifacts_family_idx').on(table.familyId)
+    index('oidc_artifacts_family_idx').on(table.familyId),
+    index('oidc_artifacts_account_idx').on(table.accountId)
   ]
 )
 

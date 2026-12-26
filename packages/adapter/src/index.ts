@@ -2,27 +2,38 @@ export type {
   AccountStore,
   ActiveKey,
   Adapter,
+  ArtifactKey,
   ArtifactStore,
   BrokeringAdapter,
+  Changes,
   ClientStore,
   CredentialStore,
   CredentialsAdapter,
-  EntityStore,
+  ExternalKey,
   FullAdapter,
   GrantStore,
   KeyStore,
   LinkedIdentityStore,
+  LocalKey,
   PasskeyStore,
   RealmStore,
   RealmsAdapter,
   ReplayGuard,
-  SessionStore,
-  UpdatableStore
+  SessionStore
 } from './adapter'
 export { hashClientSecret } from './client-secret'
+export { derToRaw } from './der'
 export { ConfigurationError } from './errors'
 export { grantExpired, MERGE_ROUNDS, mergedGrant } from './grants'
-export { generatedKeyStore, generateKey, staticKeyStore } from './keys'
+export {
+  type ExternalKeyOptions,
+  externalKey,
+  generatedKeyStore,
+  generateKey,
+  type ReloadingKeyStoreOptions,
+  reloadingKeyStore,
+  staticKeyStore
+} from './keys'
 export { type FromKvOptions, fromKv, type KvEntry, type KvStore, noAccounts } from './kv'
 export { toPlainAdapter, toPlainStore } from './plain'
 export type {

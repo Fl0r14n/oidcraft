@@ -252,7 +252,9 @@ describe('token endpoint', () => {
     const { location } = await loginAndConsent()
     const first = await (await exchange(location.searchParams.get('code') as string)).json()
     const grant = await adapter.grants.findByAccountAndClient('ada', 'rp')
-    await adapter.grants.upsert({ ...(grant as NonNullable<typeof grant>), scopes: ['openid', 'offline_access'] })
+    if (!grant) throw new Error('no grant')
+    await adapter.grants.destroy(grant.id)
+    await adapter.grants.merge({ ...grant, scopes: ['openid', 'offline_access'] })
 
     const refreshed = await (
       await post('/token', { grant_type: 'refresh_token', refresh_token: first.refresh_token }, { authorization: basic() })

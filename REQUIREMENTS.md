@@ -136,6 +136,11 @@ was vouched for a client authenticating one way is not vouched for another.
 
 **FR-C10 — JWKS endpoint and key rotation.** Multiple active keys; the first signing-capable key
 of an algorithm signs, the rest only verify, so a rotation never invalidates live tokens (NFR-S7).
+A key may sign where it is kept, in a KMS or an HSM, and the provider then never holds its private
+half: it asks for the signature and refuses to issue one the key's own public half does not verify.
+A host whose keys change where it keeps them serves them through a store that reads them again, so
+a rotation, or the removal of a leaked key, needs no restart; a read that fails keeps the last keys
+and is reported.
 
 **FR-C11 — Logout.** RP-initiated logout, front-channel logout and back-channel logout. Session
 Management 1.0's `check_session_iframe` is **not** implemented — third-party cookie blocking has
@@ -398,8 +403,11 @@ session lasts.
 session ends the refresh tokens bound to it (FR-T6). Completing a password reset ends the account's
 sessions and revokes every token issued to it, `offline_access` ones included: a reset follows a
 compromise, and a refresh token that outlives it is the compromise continuing. Deleting a client,
-through registration or the management API, revokes its tokens and grants. Deleting an account is
-the host's, and the host revokes its grants through the management API.
+through registration or the management API, revokes its tokens and grants. Deleting an account
+through the management API ends its sessions, as a logout does, its grants and every token issued to
+it in every client, those no grant reaches included (FR-C24.5), and removes what the adapter holds of
+it: credential, passkeys and linked identities. A host with an `AccountStore` of its own deletes its
+own record and calls the same. A JWT access token verified offline lives until it expires (FR-T2).
 
 ## 5. Storage — `FR-A*`
 
@@ -424,7 +432,7 @@ supplies, plus an in-memory one for tests. Each SQL adapter ships its schema as 
 runs, never as something the library applies at boot.
 
 **FR-A5** — Adapters that own their schema must expose real columns and indexes for every value
-the core queries by (`grant_id`, `user_code`, `expires_at`, `account_id`, upstream session id). A
+the core queries by (`grant_id`, `family_id`, `client_id`, `account_id`, `expires_at`, upstream session id). A
 JSON blob with no index is a correctness problem at revocation time, not just a slow one.
 
 **FR-A6** — The TypeORM adapter is first-party: its own `@oidcraft/typeorm` package with `typeorm`
@@ -630,7 +638,7 @@ stay.
 
 ## 8. Administration — `FR-M*`
 
-**FR-M1** — A management API over clients, grants, sessions, keys and upstream providers, exposed
+**FR-M1** — A management API over clients, grants, sessions, accounts, keys and upstream providers, exposed
 as functions on the provider, not as routes: the host calls them from handlers it puts behind its
 own authentication. **The library never decides who is an administrator.** A client written
 through it is checked as one written through registration is (FR-C3, FR-C18, FR-C21), on create
@@ -889,6 +897,12 @@ is the diagnostic FR-F11 promises; without it a 500 leaves no trace the host can
 **NFR-D6** — A stored artifact missing what the running release expects is refused, never read as
 `undefined`: a rolling deploy over live storage may cost a sign-in, never silently lift a restriction
 or extend a token.
+
+**NFR-D7** — A request that fails spends nothing. What the client presented — a code, a refresh token,
+a device or CIBA approval, an identity assertion — is used up only once the tokens it buys are made
+and signed, so a key service or an account store that is down costs a retry. Spent first, a refresh
+token would come back as a replay and end the sign-in (FR-T3). A failed write after it still costs
+the sign-in: that is storage's own failure.
 
 ## 12. Open questions and decisions — `G-*`
 

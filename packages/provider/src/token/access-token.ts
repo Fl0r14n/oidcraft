@@ -51,8 +51,11 @@ export type AccessTokenRequest = {
   claims?: string[] | undefined
 }
 
-// The one place an access token is made (FR-T2); the stored record is the authority, which keeps a JWT revocable.
-export const issueAccessToken = async (config: ResolvedConfig, request: AccessTokenRequest) => {
+/**
+ * The one place an access token is made (FR-T2); the stored record is the authority, which keeps a JWT revocable. Signed
+ * here and stored by `store`, so that what the client presented is spent between the two (NFR-D7).
+ */
+export const prepareAccessToken = async (config: ResolvedConfig, request: AccessTokenRequest) => {
   const id = randomString()
   const resource = config.resources.find(candidate => candidate.uri === request.audience)
   // FR-C19: every grant reaches here, a token exchange whose policy chose the target included.
@@ -72,7 +75,7 @@ export const issueAccessToken = async (config: ResolvedConfig, request: AccessTo
   const expiresAt = request.expiresAt && request.expiresAt < lifetime ? request.expiresAt : lifetime
   // RFC 9449 §6: the confirmation claim is what makes the token useless without the key.
   const cnf = confirmationOf(request.binding)
-  await writeArtifact(config.adapter.artifacts, {
+  const artifact: Stored<'access_token'> = {
     id,
     kind: 'access_token',
     clientId: request.client.clientId,
@@ -93,9 +96,7 @@ export const issueAccessToken = async (config: ResolvedConfig, request: AccessTo
       ...(request.claims?.length && { claims: request.claims })
     },
     expiresAt
-  })
-  // After the write, so every grant type writing into a family meets a revocation that raced it (FR-T3, FR-T7).
-  if (request.familyId && request.grantId) await assertFamilyLive(config, request.familyId, request.grantId)
+  }
 
   const extra = jwt
     ? await config.accessTokenClaims?.({
@@ -124,8 +125,19 @@ export const issueAccessToken = async (config: ResolvedConfig, request: AccessTo
   return {
     token,
     tokenType: request.binding.jkt ? 'DPoP' : 'Bearer',
-    expiresIn: Math.max(0, Math.floor((expiresAt - Date.now()) / 1000))
+    expiresIn: Math.max(0, Math.floor((expiresAt - Date.now()) / 1000)),
+    async store() {
+      await writeArtifact(config.adapter.artifacts, artifact)
+      // After the write, so every grant type writing into a family meets a revocation that raced it (FR-T3, FR-T7).
+      if (request.familyId && request.grantId) await assertFamilyLive(config, request.familyId, request.grantId)
+    }
   }
+}
+
+export const issueAccessToken = async (config: ResolvedConfig, request: AccessTokenRequest) => {
+  const access = await prepareAccessToken(config, request)
+  await access.store()
+  return access
 }
 
 export type AccessTokenInput = {

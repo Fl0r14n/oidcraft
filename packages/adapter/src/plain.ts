@@ -25,7 +25,8 @@ export const toPlainAdapter = <A extends object>(adapter: A): A => {
   const plain: Record<string, unknown> = {}
   for (const name of namesOf(adapter)) {
     const store = (adapter as Record<string, unknown>)[name]
-    plain[name] = store && typeof store === 'object' ? toPlainStore(store) : store
+    if (typeof store === 'function') plain[name] = store.bind(adapter)
+    else plain[name] = store && typeof store === 'object' ? toPlainStore(store) : store
   }
   return plain as A
 }

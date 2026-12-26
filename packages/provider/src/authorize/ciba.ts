@@ -35,15 +35,6 @@ const cibaFlow: Flow<Stored<typeof KIND>, CibaPayload> = {
   },
   keepClock: (config, request, polled) => writeArtifact(config.adapter.artifacts, { ...request, payload: polled }),
   readAnswer: async (config, request) => (await readArtifact(config.adapter.artifacts, KIND, answerId(request.id)))?.payload,
-  writeAnswer: (config, request, _requested, answer) =>
-    writeArtifact(config.adapter.artifacts, {
-      id: answerId(request.id),
-      kind: KIND,
-      clientId: request.clientId,
-      ...(answer.accountId && { accountId: answer.accountId }),
-      payload: answer,
-      expiresAt: request.expiresAt
-    }),
   destroyAnswer: (config, request) => config.adapter.artifacts.destroy(KIND, answerId(request.id))
 }
 
@@ -169,7 +160,21 @@ export const resolveBackchannelRequest = async (config: ResolvedConfig, authReqI
     throw new OAuthError('invalid_request', { description: 'that request was already answered', status: 409, spec: 'FR-C17' })
 
   // CIBA §7.1: the request named a user; an approval by anyone else is not an answer to it.
-  const approved = await answer(config, cibaFlow, request, requested, outcome, request.accountId)
+  const approved = await answer(
+    config,
+    { clientId: request.clientId, scopes: requested.scopes },
+    outcome,
+    answer =>
+      writeArtifact(config.adapter.artifacts, {
+        id: answerId(request.id),
+        kind: KIND,
+        clientId: request.clientId,
+        ...(answer.accountId && { accountId: answer.accountId }),
+        payload: answer,
+        expiresAt: request.expiresAt
+      }),
+    request.accountId
+  )
   // §10.2: a denial is pinged too; the client learns it from the token request that follows.
   return { approved, ping: pingFor(request, payload) }
 }

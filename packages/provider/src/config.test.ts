@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { ConfigurationError } from '@oidcraft/adapter'
+import { type ArtifactKey, type ArtifactKind, ConfigurationError } from '@oidcraft/adapter'
 import { memoryAdapter } from '@oidcraft/adapter/memory'
 import { resolveConfig } from './config'
 import { createProvider } from './provider'
@@ -42,14 +42,11 @@ describe('resolveConfig', () => {
       consume(...args: Parameters<typeof adapter.artifacts.consume>) {
         return this.#inner.consume(...args)
       }
-      destroyByGrantId(id: string) {
-        return this.#inner.destroyByGrantId(id)
+      destroyBy(key: ArtifactKey, id: string) {
+        return this.#inner.destroyBy(key, id)
       }
-      destroyByFamilyId(id: string) {
-        return this.#inner.destroyByFamilyId(id)
-      }
-      destroyByClientId(id: string) {
-        return this.#inner.destroyByClientId(id)
+      listBy(key: ArtifactKey, id: string, kind: ArtifactKind) {
+        return this.#inner.listBy(key, id, kind)
       }
     }
     const config = resolveConfig({ ...base, adapter: { ...adapter, artifacts: new Artifacts() } })

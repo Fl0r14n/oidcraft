@@ -73,6 +73,12 @@ export const POSTGRES_MIGRATIONS: Migration[] = [
     // NFR-S11, FR-I10: the cookie's secret apart from the session's id, so a sign-in replaces it and the sid stays.
     id: '0008_session_secret',
     statements: ['alter table oidc_sessions add column secret_hash text']
+  },
+  {
+    // FR-T7: a deleted account ends what it holds, by one indexed delete (FR-A5). A device request is found by its own key (FR-C7),
+    // so nothing reads `user_code`; the column stays for a server of the release before, which still writes it (NFR-D6).
+    id: '0009_artifact_indexes',
+    statements: ['create index oidc_artifacts_account_idx on oidc_artifacts (account_id)', 'drop index oidc_artifacts_user_code_idx']
   }
 ]
 export type { Migration } from './migration'

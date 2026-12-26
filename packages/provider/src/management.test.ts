@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, test } from 'bun:test'
-import { hashClientSecret } from '@oidcraft/adapter'
+import { hashClientSecret, staticKeyStore } from '@oidcraft/adapter'
 import { memoryAdapter } from '@oidcraft/adapter/memory'
 import type { AuditEvent, Client, FullAdapter } from './index'
 import { createProvider, type Provider } from './provider'
@@ -188,8 +188,8 @@ describe('management', () => {
     await provider.management.clients.create(input({ clientId: 'other' }))
     const token = { payload: {}, expiresAt: Date.now() + 60_000 }
     const grant = { accountId: 'u1', scopes: ['openid'], claims: [], resources: {}, createdAt: Date.now() }
-    await adapter.grants.upsert({ ...grant, id: 'g-rp', clientId: 'rp' })
-    await adapter.grants.upsert({ ...grant, id: 'g-other', clientId: 'other' })
+    await adapter.grants.merge({ ...grant, id: 'g-rp', clientId: 'rp' })
+    await adapter.grants.merge({ ...grant, id: 'g-other', clientId: 'other' })
     await adapter.artifacts.upsert({ ...token, id: 'machine', kind: 'access_token', clientId: 'rp' })
     await adapter.artifacts.upsert({ ...token, id: 'user', kind: 'refresh_token', clientId: 'rp', grantId: 'g-rp' })
     await adapter.artifacts.upsert({ ...token, id: 'theirs', kind: 'access_token', clientId: 'other', grantId: 'g-other' })
@@ -205,7 +205,7 @@ describe('management', () => {
 
   // "Revoked" has to mean the tokens stop working, not just that a row went away.
   test('revoking a grant takes its artifacts with it', async () => {
-    await adapter.grants.upsert({
+    await adapter.grants.merge({
       id: 'g1',
       accountId: 'u1',
       clientId: 'rp',
@@ -229,7 +229,7 @@ describe('management', () => {
   })
 
   test('lists grants and sessions for an account', async () => {
-    await adapter.grants.upsert({
+    await adapter.grants.merge({
       id: 'g1',
       accountId: 'u1',
       clientId: 'rp',
@@ -283,6 +283,93 @@ describe('management', () => {
     expect(await provider.management.identities.listForAccount('u1')).toHaveLength(1)
     await provider.management.identities.unlink('u1', 'entra')
     expect(await provider.management.identities.listForAccount('u1')).toHaveLength(0)
+  })
+
+  describe('deleting an account (FR-T7)', () => {
+    const later = () => Date.now() + 60_000
+
+    const hold = async (accountId: string) => {
+      const now = { createdAt: Date.now(), updatedAt: Date.now() }
+      await adapter.credentials.create({ accountId, username: `${accountId}@example.com`, claims: {}, failedAttempts: 0, ...now })
+      await adapter.passkeys.create({
+        accountId,
+        credentialId: `pk-${accountId}`,
+        publicKey: '',
+        algorithm: -7,
+        counter: 0,
+        transports: [],
+        name: 'Phone',
+        createdAt: Date.now()
+      })
+      await adapter.identities.upsert({ accountId, upstream: 'entra', subject: `up-${accountId}`, claims: {}, createdAt: Date.now() })
+      await adapter.sessions.upsert({ id: `s-${accountId}`, accountId, authTime: Date.now(), clients: ['rp'], expiresAt: later() })
+      const grant = { accountId, clientId: 'rp', scopes: ['openid'], claims: [], resources: {}, createdAt: Date.now() }
+      await adapter.grants.merge({ ...grant, id: `g-${accountId}` })
+      const token = { accountId, clientId: 'rp', payload: {}, expiresAt: later() }
+      await adapter.artifacts.upsert({ ...token, id: `rt-${accountId}`, kind: 'refresh_token', grantId: `g-${accountId}` })
+      await adapter.artifacts.upsert({ ...token, id: `at-${accountId}`, kind: 'access_token' })
+      await adapter.artifacts.upsert({ ...token, id: `in-${accountId}`, kind: 'interaction' })
+    }
+    const held = async (accountId: string) =>
+      Object.entries({
+        credential: await adapter.credentials.find(accountId),
+        passkey: await adapter.passkeys.find(`pk-${accountId}`),
+        identity: await adapter.identities.find('entra', `up-${accountId}`),
+        session: await adapter.sessions.find(`s-${accountId}`),
+        grant: await adapter.grants.find(`g-${accountId}`),
+        refreshToken: await adapter.artifacts.find('refresh_token', `rt-${accountId}`),
+        accessToken: await adapter.artifacts.find('access_token', `at-${accountId}`),
+        interaction: await adapter.artifacts.find('interaction', `in-${accountId}`)
+      })
+        .filter(([, value]) => value)
+        .map(([name]) => name)
+
+    test('ends everything held for it, in every client, and nothing of anyone else', async () => {
+      await provider.management.clients.create(input({ backchannelLogoutUri: 'https://rp.example.com/backchannel' }))
+      await hold('u1')
+      await hold('u2')
+      audit = []
+      const all = await held('u2')
+      expect(all).toHaveLength(8)
+
+      const notifications = await provider.management.accounts.destroy('u1')
+
+      expect(await held('u1')).toEqual([])
+      expect(await held('u2')).toEqual(all)
+      expect(notifications.map(({ clientId }) => clientId)).toEqual(['rp'])
+      expect(delivered).toEqual(notifications)
+      expect(audit).toMatchObject([{ action: 'account.destroy', accountId: 'u1' }])
+    })
+
+    test('an account that holds nothing is a no-op, not a throw', async () => {
+      expect(await provider.management.accounts.destroy('nobody')).toEqual([])
+    })
+
+    test('a host with stores of its own has only what the provider holds ended', async () => {
+      await hold('u1')
+      const { credentials: _, passkeys: __, identities: ___, ...plain } = adapter
+      const own = createProvider({ interactionUrl: 'https://op.example.com/interaction', issuer: ISSUER, adapter: plain })
+      await own.management.accounts.destroy('u1')
+      expect(await held('u1')).toEqual(['credential', 'passkey', 'identity'])
+    })
+
+    // The logout tokens are signed first, so a KMS that is down leaves the sessions to be told about next time.
+    test('a failure to sign is thrown before a session goes, and a second call finishes', async () => {
+      await provider.management.clients.create(input({ backchannelLogoutUri: 'https://rp.example.com/backchannel' }))
+      await hold('u1')
+      const keys = await adapter.keys.list()
+      const broken = keys.map(({ kid, alg, publicJwk }) => ({ kid, alg, publicJwk, sign: () => Promise.reject(new Error('KMS is down')) }))
+      const failing = createProvider({
+        interactionUrl: 'https://op.example.com/interaction',
+        issuer: ISSUER,
+        adapter: { ...adapter, keys: staticKeyStore(broken) }
+      })
+      await expect(failing.management.accounts.destroy('u1')).rejects.toThrow('KMS is down')
+      expect(await held('u1')).toContain('session')
+      expect(await held('u1')).not.toContain('credential')
+      expect(await provider.management.accounts.destroy('u1')).toHaveLength(1)
+      expect(await held('u1')).toEqual([])
+    })
   })
 
   // FR-M3: the host decides where these go; the library stores none of them.

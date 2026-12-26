@@ -1,4 +1,4 @@
-import type { Realm, RealmStore, Seconds } from '@oidcraft/adapter'
+import type { Realm, RealmStore, Seconds, Timestamped } from '@oidcraft/adapter'
 import { toPlainStore } from '@oidcraft/adapter'
 import { calculateJwkThumbprint, type JWK } from 'jose'
 import type { AuditEvent, ProviderConfig } from './config'
@@ -99,11 +99,15 @@ export const createRealms = (options: RealmsConfig) => {
     return realm
   }
 
-  const save = async (realm: Realm, action: string) => {
-    await store.upsert(realm)
-    forget(realm.id)
-    await audit(action, realm.id)
-    return realm
+  const update = async (id: string, fields: Partial<Omit<Realm, 'id' | keyof Timestamped>>) => {
+    if (!(await store.update(id, { ...fields, updatedAt: Date.now() }))) throw new Error(`realm ${id} does not exist`)
+    forget(id)
+  }
+
+  const save = async (id: string, fields: Parameters<typeof update>[1], action: string) => {
+    await update(id, fields)
+    await audit(action, id)
+    return existing(id)
   }
 
   /** Functions, not routes: the host decides who may call them (FR-M1). */
@@ -129,27 +133,19 @@ export const createRealms = (options: RealmsConfig) => {
         await store.destroy(realm.id)
         throw error
       }
-      return save({ ...realm, enabled: true, updatedAt: Date.now() }, 'realm.create')
+      return save(realm.id, { enabled: true }, 'realm.create')
     },
 
-    async update(id: string, patch: RealmPatch) {
-      const realm = await existing(id)
-      return save({ ...realm, ...patch, updatedAt: Date.now() }, 'realm.update')
-    },
+    update: (id: string, patch: RealmPatch) => save(id, patch, 'realm.update'),
 
-    async enable(id: string) {
-      return save({ ...(await existing(id)), enabled: true, updatedAt: Date.now() }, 'realm.enable')
-    },
+    enable: (id: string) => save(id, { enabled: true }, 'realm.enable'),
 
-    async disable(id: string) {
-      return save({ ...(await existing(id)), enabled: false, updatedAt: Date.now() }, 'realm.disable')
-    },
+    disable: (id: string) => save(id, { enabled: false }, 'realm.disable'),
 
     /** Disabled first, so a failed `retire` leaves a realm nobody is served and the removal can be retried. */
     async remove(id: string) {
       const realm = await existing(id)
-      await store.upsert({ ...realm, enabled: false, updatedAt: Date.now() })
-      forget(id)
+      await update(id, { enabled: false })
       await options.retire?.(realm)
       await store.destroy(id)
       await audit('realm.remove', id)

@@ -46,7 +46,8 @@ const entitiesFor = (dialect: 'sqlite' | 'postgres' | 'mysql') => {
     columns: { client_id: key(512, { primary: true }), data: document(), created_at: millis(), updated_at: millis() }
   })
 
-  const ArtifactEntity = new EntitySchema<ArtifactRow>({
+  // NFR-D6: `user_code` is no longer written; it stays for a server of the release before, which still does.
+  const ArtifactEntity = new EntitySchema<ArtifactRow & { user_code: string | null }>({
     name: 'oidc_artifacts',
     tableName: 'oidc_artifacts',
     columns: {
@@ -63,10 +64,10 @@ const entitiesFor = (dialect: 'sqlite' | 'postgres' | 'mysql') => {
     },
     indices: [
       { name: 'oidc_artifacts_grant_idx', columns: ['grant_id'] },
-      { name: 'oidc_artifacts_user_code_idx', columns: ['user_code'] },
       { name: 'oidc_artifacts_expiry_idx', columns: ['expires_at'] },
       { name: 'oidc_artifacts_client_idx', columns: ['client_id'] },
-      { name: 'oidc_artifacts_family_idx', columns: ['family_id'] }
+      { name: 'oidc_artifacts_family_idx', columns: ['family_id'] },
+      { name: 'oidc_artifacts_account_idx', columns: ['account_id'] }
     ]
   })
 

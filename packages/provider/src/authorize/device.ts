@@ -6,10 +6,10 @@ import type { ResolvedConfig } from '../config'
 import type { ClientCertificate, RequestContext } from '../context'
 import { OAuthError } from '../errors'
 import { readForm } from '../form'
-import { readArtifact, readByUserCode, type Stored, writeArtifact } from '../payloads'
+import { readArtifact, type Stored, writeArtifact } from '../payloads'
 import { bindBrowser } from '../session/browser'
 import type { Binding } from '../token/issue'
-import { type Approval, answer, answered, DEFAULT_INTERVAL, type Flow, type Polled, redeem } from './decoupled'
+import { type Answer, type Approval, answer, DEFAULT_INTERVAL, type Flow, type Polled, redeem } from './decoupled'
 
 // RFC 8628 §6.1: base32 without what is misread or misheard: no 0/O, 1/I/L, or U (heard as V).
 const ALPHABET = 'BCDFGHJKMNPQRSTVWXYZ23456789'
@@ -32,6 +32,22 @@ export const userCode = () => {
 export const normalizeUserCode = (input: string) => input.toUpperCase().replace(/[^A-Z0-9]/g, '')
 
 export const DEVICE_CODE_GRANT_TYPE = 'urn:ietf:params:oauth:grant-type:device_code'
+
+// What a person is asked, and then answers: its own record under the code they type (NFR-P1), so a poll cannot undo it (FR-C7). It
+// never names the device code, which is a secret (NFR-S11).
+const writeUserCode = (
+  config: ResolvedConfig,
+  { id, clientId, expiresAt }: Pick<Stored<'user_code'>, 'id' | 'clientId' | 'expiresAt'>,
+  payload: Answer
+) =>
+  writeArtifact(config.adapter.artifacts, {
+    id,
+    kind: 'user_code',
+    clientId,
+    ...(payload.accountId && { accountId: payload.accountId }),
+    payload,
+    expiresAt
+  })
 
 export const deviceAuthorizationEndpoint = async (
   config: ResolvedConfig,
@@ -62,14 +78,17 @@ export const deviceAuthorizationEndpoint = async (
   const expiresIn = config.ttl.deviceCode
   const expiresAt = Date.now() + expiresIn * 1000
 
-  await writeArtifact(config.adapter.artifacts, {
-    id: deviceCode,
-    kind: 'device_code',
-    clientId: client.clientId,
-    // The user code is indexed by the adapter, because this is looked up by a person typing it.
-    payload: { userCode: normalizeUserCode(code), scopes, status: 'pending', interval: DEFAULT_INTERVAL },
-    expiresAt
-  })
+  const asked = { status: 'pending' as const, scopes }
+  await Promise.all([
+    writeArtifact(config.adapter.artifacts, {
+      id: deviceCode,
+      kind: 'device_code',
+      clientId: client.clientId,
+      payload: { userCode: normalizeUserCode(code), ...asked, interval: DEFAULT_INTERVAL },
+      expiresAt
+    }),
+    writeUserCode(config, { id: normalizeUserCode(code), clientId: client.clientId, expiresAt }, asked)
+  ])
 
   const verificationUri = `${config.issuer}${config.routes.deviceVerification}`
   return Response.json(
@@ -87,7 +106,6 @@ export const deviceAuthorizationEndpoint = async (
 
 export type DevicePayload = Polled & { userCode: string }
 
-// The answer is its own record (NFR-S11), so a poll cannot undo it (FR-C7); never with `userCode`, which adapters index.
 const deviceFlow: Flow<Stored<'device_code'>, DevicePayload> = {
   kind: 'device_code',
   noun: 'device code',
@@ -99,15 +117,6 @@ const deviceFlow: Flow<Stored<'device_code'>, DevicePayload> = {
   keepClock: (config, request, polled) => writeArtifact(config.adapter.artifacts, { ...request, payload: polled }),
   readAnswer: async (config, _request, requested) =>
     (await readArtifact(config.adapter.artifacts, 'user_code', requested.userCode))?.payload,
-  writeAnswer: (config, request, requested, answer) =>
-    writeArtifact(config.adapter.artifacts, {
-      id: requested.userCode,
-      kind: 'user_code',
-      clientId: request.clientId,
-      ...(answer.accountId && { accountId: answer.accountId }),
-      payload: answer,
-      expiresAt: request.expiresAt
-    }),
   destroyAnswer: (config, _request, requested) => config.adapter.artifacts.destroy('user_code', requested.userCode)
 }
 
@@ -150,14 +159,13 @@ const attemptsFor = async (config: ResolvedConfig, context: UserCodeContext) => 
 /** Looks up what a person typed, so a screen can show them what they are approving (FR-C7). */
 export const findByUserCode = async (config: ResolvedConfig, typed: string, context: UserCodeContext = {}) => {
   const recordFailure = await attemptsFor(config, context)
-  const artifact = await readByUserCode(config.adapter.artifacts, normalizeUserCode(typed))
+  const artifact = await readArtifact(config.adapter.artifacts, 'user_code', normalizeUserCode(typed))
   if (!artifact) {
     await recordFailure()
     return undefined
   }
-  const payload = await answered(config, deviceFlow, artifact, artifact.payload)
   const client = await config.adapter.clients.find(artifact.clientId)
-  return client ? { artifact, payload, client } : undefined
+  return client ? { artifact, payload: artifact.payload, client } : undefined
 }
 
 export const resolveDeviceCode = async (
@@ -173,7 +181,10 @@ export const resolveDeviceCode = async (
     throw new OAuthError('invalid_request', { description: 'that code has already been answered', status: 409, spec: 'FR-C7' })
   }
 
-  const approved = await answer(config, deviceFlow, found.artifact, found.artifact.payload, outcome)
+  const { artifact, payload } = found
+  const approved = await answer(config, { clientId: artifact.clientId, scopes: payload.scopes }, outcome, answer =>
+    writeUserCode(config, artifact, answer)
+  )
   return { approved, client: found.client }
 }
 
@@ -191,7 +202,7 @@ export const deviceSignIn = async (config: ResolvedConfig, typed: string, { cook
     id,
     kind: 'interaction',
     clientId: found.artifact.clientId,
-    payload: { interactionKind: 'login', browser, device: { userCode: found.payload.userCode, scopes: found.payload.scopes } },
+    payload: { interactionKind: 'login', browser, device: { userCode: found.artifact.id, scopes: found.payload.scopes } },
     expiresAt: Math.min(Date.now() + config.ttl.interaction * 1000, found.artifact.expiresAt)
   })
   return { redirectTo: `${config.interactionUrl}/${id}`, setCookie }

@@ -58,7 +58,7 @@ jobs:
       - run: bunx biome ci .
       - run: bun run build
       - run: bun run typecheck
-      - run: bun test
+      - run: bun test --parallel
       # trusted publishing needs npm >= 11.5.1; the npm bundled with node drifts, so take the latest
       - run: npm install -g npm@latest
       # bun packs, because npm would ship `workspace:^` verbatim; bun rewrites it to the version.

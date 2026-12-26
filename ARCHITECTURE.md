@@ -921,7 +921,7 @@ silently when missing (§1.1).
 ## 10. Testing
 
 The gate is `.github/workflows/ci.yml` on every push and pull request: `biome ci`, then `build`
-(which runs `verify-entries`), then `typecheck`, then `bun test` — locally, `bun run verify`. Build
+(which runs `verify-entries`), then `typecheck`, then `bun test --parallel` — locally, `bun run verify`. Build
 precedes typecheck because the apps resolve `@oidcraft/provider` through its exports map into
 `dist/`, which a fresh clone lacks.
 

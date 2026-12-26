@@ -227,7 +227,7 @@ describe('approval', () => {
   test('answering the same code twice is refused', async () => {
     const { user_code } = await start()
     await approve(user_code)
-    expect(provider.device.resolve(user_code, { denied: true })).rejects.toThrow(/already been answered/)
+    await expect(provider.device.resolve(user_code, { denied: true })).rejects.toThrow(/already been answered/)
   })
 
   // RFC 8628 §5.1: a user code is short enough to guess, so wrong guesses are limited per address.
@@ -269,8 +269,8 @@ describe('approval', () => {
   })
 
   test('an unknown code is refused', async () => {
-    expect(provider.device.find('ZZZZ-ZZZZ')).resolves.toBeUndefined()
-    expect(provider.device.resolve('ZZZZ-ZZZZ', { denied: true })).rejects.toThrow(/not one we are waiting for/)
+    await expect(provider.device.find('ZZZZ-ZZZZ')).resolves.toBeUndefined()
+    await expect(provider.device.resolve('ZZZZ-ZZZZ', { denied: true })).rejects.toThrow(/not one we are waiting for/)
   })
 
   test('approving puts the device on the session, so ending it reaches the device', async () => {

@@ -44,24 +44,24 @@ describe('assertSecure', () => {
 describe('the guard reaches every endpoint a secret or a code crosses', () => {
   const insecure = { clientId: 'c', clientSecret: 's', issuerPath: 'http://auth.com', allowInsecure: false } as any
 
-  it('refuses to send the browser to an http authorization endpoint', () => {
-    expect(
+  it('refuses to send the browser to an http authorization endpoint', async () => {
+    await expect(
       authorizationUrl({ redirectUri: 'https://app.com/cb', responseType: 'code' }, { authorizePath: 'http://auth.com/a' } as any)
     ).rejects.toThrow(InsecureEndpointError)
   })
 
-  it('refuses an http token endpoint', () => {
-    expect(defaultOAuthFunctions.authorize({ code: 'x' }, { ...insecure, tokenPath: 'http://auth.com/t' })).rejects.toThrow(
+  it('refuses an http token endpoint', async () => {
+    await expect(defaultOAuthFunctions.authorize({ code: 'x' }, { ...insecure, tokenPath: 'http://auth.com/t' })).rejects.toThrow(
       InsecureEndpointError
     )
   })
 
-  it('refuses an http discovery document', () => {
-    expect(defaultOAuthFunctions.openIdConfiguration(insecure)).rejects.toThrow(InsecureEndpointError)
+  it('refuses an http discovery document', async () => {
+    await expect(defaultOAuthFunctions.openIdConfiguration(insecure)).rejects.toThrow(InsecureEndpointError)
   })
 
-  it('refuses an http userinfo endpoint', () => {
-    expect(defaultOAuthFunctions.userInfo({ ...insecure, userPath: 'http://auth.com/u' })).rejects.toThrow(InsecureEndpointError)
+  it('refuses an http userinfo endpoint', async () => {
+    await expect(defaultOAuthFunctions.userInfo({ ...insecure, userPath: 'http://auth.com/u' })).rejects.toThrow(InsecureEndpointError)
   })
 
   // Keys fetched over http are keys an attacker on the path picked, which makes the signature check
@@ -70,8 +70,8 @@ describe('the guard reaches every endpoint a secret or a code crosses', () => {
     expect(() => createIdTokenVerifier({ jwksUri: 'http://auth.com/jwks' })).toThrow(InsecureEndpointError)
   })
 
-  it('throws rather than returning undefined, so a misconfiguration is not reported as an outage', () => {
-    expect(defaultOAuthFunctions.refresh({ refresh_token: 'r' }, { ...insecure, tokenPath: 'http://auth.com/t' })).rejects.toThrow(
+  it('throws rather than returning undefined, so a misconfiguration is not reported as an outage', async () => {
+    await expect(defaultOAuthFunctions.refresh({ refresh_token: 'r' }, { ...insecure, tokenPath: 'http://auth.com/t' })).rejects.toThrow(
       InsecureEndpointError
     )
   })

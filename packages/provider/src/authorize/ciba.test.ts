@@ -303,11 +303,11 @@ describe('resolution', () => {
   test('answering twice is refused', async () => {
     const { auth_req_id } = await (await start()).json()
     await provider.ciba.resolve(auth_req_id, { denied: true })
-    expect(provider.ciba.resolve(auth_req_id, { denied: true })).rejects.toThrow(/already answered/)
+    await expect(provider.ciba.resolve(auth_req_id, { denied: true })).rejects.toThrow(/already answered/)
   })
 
   test('an unknown request is refused', async () => {
-    expect(provider.ciba.resolve('nope', { denied: true })).rejects.toThrow(/unknown or expired/)
+    await expect(provider.ciba.resolve('nope', { denied: true })).rejects.toThrow(/unknown or expired/)
   })
 
   // FR-C11, as for the device flow: ending the approving session reaches the client about to hold its tokens.

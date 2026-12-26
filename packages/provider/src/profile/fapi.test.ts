@@ -166,10 +166,10 @@ describe('FR-C21: clients the profile does not allow', () => {
   test('the management API refuses a shared secret or an http redirect for a web client', async () => {
     const management = build().management.clients
     const base = { redirectUris: [REDIRECT], grantTypes: ['authorization_code'], responseTypes: ['code'], scopes: ['openid'] }
-    expect(management.create({ ...base, clientId: 'a', profile: 'fapi2', tokenEndpointAuthMethod: 'client_secret_basic' })).rejects.toThrow(
-      /client_secret_basic/
-    )
-    expect(
+    await expect(
+      management.create({ ...base, clientId: 'a', profile: 'fapi2', tokenEndpointAuthMethod: 'client_secret_basic' })
+    ).rejects.toThrow(/client_secret_basic/)
+    await expect(
       management.create({
         ...base,
         clientId: 'b',

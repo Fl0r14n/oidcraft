@@ -73,7 +73,7 @@ describe('upstream back-channel logout', () => {
       .setIssuedAt()
       .setExpirationTime('2m')
       .sign(signing.privateKey)
-    expect(upstreamLogout(adapter, provider, notALogout, jwks)).rejects.toThrow(/not a logout token/)
+    await expect(upstreamLogout(adapter, provider, notALogout, jwks)).rejects.toThrow(/not a logout token/)
   })
 
   // §2.6: accepted once, or a captured token could end the sessions of every later sign-in.
@@ -97,17 +97,19 @@ describe('upstream back-channel logout', () => {
 
   test('a logout token carrying a nonce is refused', async () => {
     const adapter = await withSessions()
-    expect(upstreamLogout(adapter, provider, await logoutToken({ sid: 'up-1', nonce: 'n' }), jwks)).rejects.toThrow(
+    await expect(upstreamLogout(adapter, provider, await logoutToken({ sid: 'up-1', nonce: 'n' }), jwks)).rejects.toThrow(
       /must not carry a nonce/
     )
   })
 
   test('a token from another issuer or for another audience is refused', async () => {
     const adapter = await withSessions()
-    expect(
+    await expect(
       upstreamLogout(adapter, provider, await logoutToken({ sid: 'up-1' }, { issuer: 'https://evil.example' }), jwks)
     ).rejects.toThrow()
-    expect(upstreamLogout(adapter, provider, await logoutToken({ sid: 'up-1' }, { audience: 'someone-else' }), jwks)).rejects.toThrow()
+    await expect(
+      upstreamLogout(adapter, provider, await logoutToken({ sid: 'up-1' }, { audience: 'someone-else' }), jwks)
+    ).rejects.toThrow()
   })
 
   test('a token signed by the wrong key is refused', async () => {
@@ -120,12 +122,12 @@ describe('upstream back-channel logout', () => {
       .setIssuedAt()
       .setExpirationTime('2m')
       .sign(other.privateKey)
-    expect(upstreamLogout(adapter, provider, forged, jwks)).rejects.toThrow()
+    await expect(upstreamLogout(adapter, provider, forged, jwks)).rejects.toThrow()
   })
 
   test('a token with neither sid nor sub is refused', async () => {
     const adapter = await withSessions()
-    expect(upstreamLogout(adapter, provider, await logoutToken({}), jwks)).rejects.toThrow(/needs sid or sub/)
+    await expect(upstreamLogout(adapter, provider, await logoutToken({}), jwks)).rejects.toThrow(/needs sid or sub/)
   })
 
   test('an unknown upstream session ends nothing rather than everything', async () => {

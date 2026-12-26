@@ -13,5 +13,5 @@ exact = false
 root = "."
 preload = ["bun-plugin-vue3", "./scripts/test-dom.ts"]
 # test-dom.ts is global rather than imported per file because @testing-library binds `screen` to
-# `document.body` when its module is evaluated, and every test file shares one process — a per-file
-# import loses that race. It puts Bun's fetch back after registering happy-dom; see the file.
+# `document.body` when its module is evaluated, and a `bun test` without `--parallel` runs every file
+# in one process — a per-file import loses that race. It puts Bun's fetch back after registering happy-dom; see the file.

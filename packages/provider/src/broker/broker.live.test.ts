@@ -154,15 +154,15 @@ describe('brokering to a live upstream', () => {
     const { url, setCookie } = await broker.start('downstream-interaction-2', 'self')
     const callback = await authenticateUpstream(url)
     await broker.complete(callback, cookieOf(setCookie))
-    expect(broker.complete(callback, cookieOf(setCookie))).rejects.toThrow(/did not start here/)
+    await expect(broker.complete(callback, cookieOf(setCookie))).rejects.toThrow(/did not start here/)
   })
 
   // FR-F3: login CSRF — the attacker's callback URL, opened in the victim's browser.
   test('a callback completed without the cookie of the browser that started it is refused', async () => {
     const { url, setCookie } = await broker.start('downstream-interaction-csrf', 'self')
     const callback = await authenticateUpstream(url)
-    expect(broker.complete(callback, undefined)).rejects.toThrow(/did not start in this browser/)
-    expect(broker.complete(callback, `${cookieOf(setCookie).split('=')[0]}=someone-elses`)).rejects.toThrow(/this browser/)
+    await expect(broker.complete(callback, undefined)).rejects.toThrow(/did not start in this browser/)
+    await expect(broker.complete(callback, `${cookieOf(setCookie).split('=')[0]}=someone-elses`)).rejects.toThrow(/this browser/)
     // Refusing it did not spend it: the browser that did start it can still finish.
     const { interactionId, setCookie: cleared } = await broker.complete(callback, cookieOf(setCookie))
     expect(interactionId).toBe('downstream-interaction-csrf')
@@ -204,11 +204,11 @@ describe('brokering to a live upstream', () => {
 
   test('a callback whose state was never issued is refused', async () => {
     const forged = new URL(`${CALLBACK}?code=whatever&state=never-issued`)
-    expect(broker.complete(forged, undefined)).rejects.toThrow(/did not start here/)
+    await expect(broker.complete(forged, undefined)).rejects.toThrow(/did not start here/)
   })
 
   test('a callback with no state at all is refused', async () => {
-    expect(broker.complete(new URL(`${CALLBACK}?code=whatever`), undefined)).rejects.toThrow(/no state/)
+    await expect(broker.complete(new URL(`${CALLBACK}?code=whatever`), undefined)).rejects.toThrow(/no state/)
   })
 
   test('the brokered identity links to a local account', async () => {
@@ -303,7 +303,7 @@ describe('brokering to a live upstream', () => {
   })
 
   test('an unknown provider id is refused', async () => {
-    expect(broker.start('x', 'nope')).rejects.toThrow(/unknown upstream provider/)
+    await expect(broker.start('x', 'nope')).rejects.toThrow(/unknown upstream provider/)
   })
 })
 
@@ -364,7 +364,7 @@ describe('logout propagated to the upstream', () => {
     expect(await upstreamAdapter.sessions.find(identity.upstreamSessionId as string)).toBeUndefined()
 
     expect(await propagating.completeLogout(back)).toBe(then)
-    expect(propagating.completeLogout(back)).rejects.toThrow(/already completed/)
+    await expect(propagating.completeLogout(back)).rejects.toThrow(/already completed/)
     // The hint is spent with the logout.
     expect(await propagating.logoutUrl(session, then).then(again => new URL(again as string).searchParams.get('id_token_hint'))).toBeNull()
   })
@@ -376,8 +376,8 @@ describe('logout propagated to the upstream', () => {
   })
 
   test('a return the broker did not send is refused', async () => {
-    expect(propagating.completeLogout(new URL(`${LOGGED_OUT}?state=never-issued`))).rejects.toThrow(/did not start here/)
-    expect(propagating.completeLogout(new URL(LOGGED_OUT))).rejects.toThrow(/did not start here/)
+    await expect(propagating.completeLogout(new URL(`${LOGGED_OUT}?state=never-issued`))).rejects.toThrow(/did not start here/)
+    await expect(propagating.completeLogout(new URL(LOGGED_OUT))).rejects.toThrow(/did not start here/)
   })
 
   test('propagating logout without a place to come back to is refused at construction', () => {
@@ -410,7 +410,7 @@ describe('an upstream that fails produces an OAuth error', () => {
       allowInsecure: true,
       providers: [{ id: 'dead', issuer: 'http://127.0.0.1:1', clientId: 'broker', scopes: ['openid'] }]
     })
-    expect(dead.start('downstream-interaction-8', 'dead')).rejects.toThrow(/returned no usable endpoints/)
+    await expect(dead.start('downstream-interaction-8', 'dead')).rejects.toThrow(/returned no usable endpoints/)
   })
 
   // RFC 9207 §2.4: with more than one upstream configured, a code minted elsewhere is otherwise
@@ -420,7 +420,7 @@ describe('an upstream that fails produces an OAuth error', () => {
     const callback = await authenticateUpstream(url)
     callback.searchParams.set('iss', 'https://evil.example')
 
-    expect(broker.complete(callback, cookieOf(setCookie))).rejects.toThrow(/did not name the authorization server/)
+    await expect(broker.complete(callback, cookieOf(setCookie))).rejects.toThrow(/did not name the authorization server/)
   })
 
   test('the upstream’s own refusal reaches the downstream client as access_denied', async () => {
@@ -429,7 +429,7 @@ describe('an upstream that fails produces an OAuth error', () => {
       `${CALLBACK}?state=${state}&error=access_denied&error_description=user+said+no&iss=${encodeURIComponent(ISSUER)}`
     )
 
-    expect(broker.complete(refused, cookieOf(setCookie))).rejects.toThrow(/refused the request with access_denied: user said no/)
+    await expect(broker.complete(refused, cookieOf(setCookie))).rejects.toThrow(/refused the request with access_denied: user said no/)
   })
 
   test('a replayed handoff is refused whatever the callback carries', async () => {
@@ -437,6 +437,6 @@ describe('an upstream that fails produces an OAuth error', () => {
     const callback = new URL(`${CALLBACK}?state=${state}&code=whatever&iss=${encodeURIComponent(ISSUER)}`)
     await broker.complete(callback, cookieOf(setCookie)).catch(() => undefined)
 
-    expect(broker.complete(callback, cookieOf(setCookie))).rejects.toThrow(/did not start here/)
+    await expect(broker.complete(callback, cookieOf(setCookie))).rejects.toThrow(/did not start here/)
   })
 })

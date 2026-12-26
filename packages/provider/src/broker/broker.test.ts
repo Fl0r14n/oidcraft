@@ -126,13 +126,13 @@ describe('account linking', () => {
     const adapter = await fresh()
     const now = Date.now()
     await adapter.credentials.upsert({ accountId: 'ada', username: 'ada', claims: {}, failedAttempts: 0, createdAt: now, updatedAt: now })
-    expect(linkIdentity(adapter, identity(), { createAccount: async () => 'ada' })).rejects.toThrow(/already holds/)
+    await expect(linkIdentity(adapter, identity(), { createAccount: async () => 'ada' })).rejects.toThrow(/already holds/)
     expect(await adapter.identities.find('entra', 'up-1')).toBeUndefined()
   })
 
   test('an unknown identity with no createAccount is refused rather than silently made', async () => {
     const adapter = await fresh()
-    expect(linkIdentity(adapter, identity())).rejects.toThrow(/no local account matches/)
+    await expect(linkIdentity(adapter, identity())).rejects.toThrow(/no local account matches/)
   })
 
   // NFR-S8: this is the account-takeover primitive, and it must stay off by default.
@@ -192,7 +192,7 @@ describe('account linking', () => {
   test('an adapter without a LinkedIdentityStore does not type-check', async () => {
     const { identities: _, ...adapter } = await memoryAdapter()
     // @ts-expect-error linking needs a BrokeringAdapter (FR-F5)
-    expect(linkIdentity(adapter, identity())).rejects.toThrow()
+    await expect(linkIdentity(adapter, identity())).rejects.toThrow()
   })
 })
 

@@ -245,7 +245,7 @@ describe('interaction', () => {
   })
 
   test('an unknown interaction is a 404, not a crash', async () => {
-    expect(provider.interactions.find('nope')).rejects.toThrow()
+    await expect(provider.interactions.find('nope')).rejects.toThrow()
   })
 })
 

@@ -3,7 +3,7 @@
  * into the root only shows up as a resolution error in a consumer who never installed it, and a
  * relative import across an entry boundary inlines a second copy of `oauthKey`, after which every
  * composable in that entry resolves nothing. Run after `build`. */
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 
 const read = (name: string) => readFileSync(`dist/${name}`, 'utf8')
 const imports = (source: string) => [...source.matchAll(/^(?:import|export)\s.*?from\s*["']([^"']+)["']/gm)].map(m => m[1] ?? '')
@@ -33,6 +33,12 @@ const undeclared = (source: string) => [
 const failures: string[] = []
 const check = (ok: boolean, failure: string) => {
   if (!ok) failures.push(failure)
+}
+
+for (const [subpath, target] of Object.entries<string | Record<string, string>>(manifest.exports)) {
+  for (const file of typeof target === 'string' ? [target] : Object.values(target)) {
+    check(existsSync(file), `${subpath} names ${file}, which the build does not write`)
+  }
 }
 
 const ENTRIES = ['index', 'core', 'axios', 'component'] as const

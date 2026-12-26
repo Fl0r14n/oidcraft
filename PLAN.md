@@ -381,9 +381,9 @@ has fourteen (`utilities/instance` with `utilities/helpers`, and thirteen compon
 `bun-plugin.test.ts` fails once v0 has none, and the cycle patches can go then; if it breaks again, Reka UI for the dialog and TanStack Table for the table are the
 replacements considered.
 
-**`@vue/language-core` is held at ~3.3.14** by the root `overrides`. 3.4 makes `vue-tsgo` 0.3.0, the newest,
-lose a component's `generic` parameters (`UiDataTable.vue`: "Cannot find name 'T'"), which fails every
-`check` that includes `@oidcraft/ui`. Lift the override when a `vue-tsgo` release reads them under 3.4.
+**`@vue/content-mapper` is an alpha**, pinned to exactly 4.0.0-alpha.19 in every package with SFCs. Move to a caret
+range once 4.0.0 is out. `tsconfig.vue.json` can fold back into `tsconfig.json` when `bun lint` accepts a tsconfig
+that names a mapper (oven-sh/bun#48312).
 
 **The docs site stays on Vite 5 through VitePress 1.6.4**, and `bun audit` reports a critical advisory in it
 (GHSA-p4f5-76q4-ffq7: a dev server open to the network runs remote code). Never serve `bun run docs` with `--host`.

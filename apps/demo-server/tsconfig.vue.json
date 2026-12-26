@@ -1,0 +1,13 @@
+{
+  "extends": "./tsconfig.json",
+  "contentMappers": [
+    {
+      "package": "@vue/content-mapper"
+    }
+  ],
+  "compilerOptions": {
+    "paths": {
+      "bun-plugin-vue3": ["./bun-plugin-vue3.d.ts"]
+    }
+  }
+}

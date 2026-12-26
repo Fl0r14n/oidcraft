@@ -42,7 +42,6 @@
     "bun": ">=1.5.0"
   },
   "overrides": {
-    "kysely": "^0.29.8",
-    "@vue/language-core": "~3.3.14"
+    "kysely": "^0.29.8"
   }
 }

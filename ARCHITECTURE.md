@@ -8,7 +8,7 @@ How oidcraft is built. `REQUIREMENTS.md` says what it must do; every section her
 | Choice               | Version    | Why                                                                                                                                                      |
 | -------------------- | ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Bun**              | ≥ 1.5.0    | Workspaces, test runner, bundler and HTTP server in one tool. The _development_ runtime; the published packages target no runtime in particular (FR-R1). |
-| **TypeScript**       | 7.1.x      | `bun check` for `.ts`, `vue-tsgo` for packages with SFCs; `typescript` stays for tsdown's declaration emit.                                              |
+| **TypeScript**       | 7.1.x      | `bun check`, which reads `.vue` files through `@vue/content-mapper` (§1.2); `typescript` stays for tsdown's declaration emit.                            |
 | **Tailwind**         | 4.3.x      | Styling for both apps, via `bun-plugin-tailwind`. No other CSS pipeline.                                                                                 |
 | **@vuetify/v0**      | 1.3.x      | Headless Vue primitives, in the **admin surface only** (§8.1). Vue 3.5 is its only dependency.                                                           |
 | **Biome**            | 2.6.x      | Lint and format. `biome.json` settles formatting; it is not a matter of preference.                                                                      |
@@ -43,10 +43,13 @@ The docs site is the one app with a real build, and the one with Vite (§8.5).
 
 ### 1.2 TypeScript 7 and Vue
 
-`vue-tsc` does not run on TypeScript 7, so a package with `.vue` files type-checks with `vue-tsgo`.
-Every `typecheck` is `bun check`, which runs a package's own `check` script when it has one — and
-that is where `vue-tsgo` lives, because `bun check` skips `.vue` files. Not `tsgo`, the older
-`@typescript/native-preview` binary. The `typescript` package stays for tsdown's declaration emit.
+`vue-tsc` does not run on TypeScript 7. `bun check` reads a `.vue` file only through a content mapper,
+`@vue/content-mapper`, which each package with SFCs names in a `tsconfig.vue.json` beside its `tsconfig.json`.
+Every `typecheck` is `bun check`, which runs a package's own `check` script when it has one, and that script
+names the file and passes `--runExternalCode`, which only counts on the command line. The mapper stays out of
+`tsconfig.json` because type-aware `bun lint` refuses a tsconfig that names one (oven-sh/bun#48312).
+`apps/demo-server` also maps `bun-plugin-vue3` to a declaration of its own: that package ships TypeScript source,
+which our strict options reject. The `typescript` package stays for tsdown's declaration emit.
 The Angular demo's `check` is TypeScript 6's `tsc`, which its compiler needs (§8.4).
 
 ## 2. Workspace
@@ -913,7 +916,7 @@ the browser breaks. Only a whole literal `process.env.X` is substituted.
   id where the reasoning lives.
 - **No explicit return type where it can be inferred.**
 - **No file extension on a relative import.** `moduleResolution: "bundler"` resolves the `.ts`
-  directly, and `vue-tsgo`'s resolver rejects the `.js` suffix outright.
+  directly.
 - **A file using a Bun global carries `/// <reference types="bun" />` itself.**
 - **A field that restricts a stored artifact is checked as present where it is read.** A payload
   written by an earlier release lacks what was added since, and absent must mean refused, never

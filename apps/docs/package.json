@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vitepress dev",
     "build": "bun check",
-    "check": "vue-tsgo --noEmit",
+    "check": "bun check --no-script -p tsconfig.vue.json --runExternalCode",
     "typecheck": "bun check",
     "bundle": "vitepress build",
     "preview": "vitepress preview"
@@ -16,10 +16,10 @@
     "@oidcraft/core": "workspace:*",
     "@oidcraft/provider": "workspace:*",
     "@types/express": "^5.0.6",
+    "@vue/content-mapper": "4.0.0-alpha.19",
     "express": "^5.3.0",
     "fastify": "^5.12.10",
     "typescript": "^7.1.2",
-    "vitepress": "^1.6.4",
-    "vue-tsgo": "^0.3.0"
+    "vitepress": "^1.6.4"
   }
 }

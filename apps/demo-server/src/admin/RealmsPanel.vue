@@ -39,7 +39,7 @@ const columns = [
   { id: 'displayName', title: 'Name', sortable: true },
   { id: 'issuer', title: 'Issuer' },
   { id: 'enabled', title: 'State' }
-]
+] as const
 
 const api = useAdminApi()
 const enabled = shallowRef(false)

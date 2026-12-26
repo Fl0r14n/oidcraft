@@ -62,7 +62,11 @@ const {
   empty = 'Nothing here yet.'
 } = defineProps<{
   items: T[]
-  columns: { id: keyof T & string; title: string; sortable?: boolean; filterable?: boolean }[]
+  /** A column naming no field of the item is drawn by its `cell.<id>` slot, and there is nothing to sort or filter it by. */
+  columns: readonly (
+    | { id: keyof T & string; title: string; sortable?: boolean; filterable?: boolean }
+    | { id: string; title: string; sortable?: never; filterable?: never }
+  )[]
   itemKey: keyof T & string
   pageSize?: number
   searchable?: boolean
@@ -71,7 +75,7 @@ const {
 }>()
 
 const table = createDataTable<T>({ pagination: { itemsPerPage: pageSize } })
-table.columns.onboard(columns)
+table.columns.onboard([...columns])
 
 // The row registry is not reactive: rebuild it when the source changes rather than mutating tickets.
 watch(

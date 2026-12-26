@@ -7,7 +7,7 @@
     "dev": "bun --env-file=../../.env index.html",
     "start": "bun --env-file=../../.env index.html",
     "build": "bun check",
-    "check": "vue-tsgo --noEmit",
+    "check": "bun check --no-script -p tsconfig.vue.json --runExternalCode",
     "typecheck": "bun check"
   },
   "dependencies": {
@@ -19,9 +19,9 @@
     "vue-router": "^5.7.7"
   },
   "devDependencies": {
+    "@vue/content-mapper": "4.0.0-alpha.19",
     "bun-plugin-tailwind": "^0.1.2",
     "bun-plugin-vue3": "^1.1.0",
-    "tailwindcss": "^4.3.5",
-    "vue-tsgo": "^0.3.0"
+    "tailwindcss": "^4.3.5"
   }
 }

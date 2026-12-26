@@ -15,7 +15,7 @@
   },
   "scripts": {
     "build": "bun check",
-    "check": "vue-tsgo --noEmit",
+    "check": "bun check --no-script -p tsconfig.vue.json --runExternalCode",
     "typecheck": "bun check"
   },
   "dependencies": {
@@ -27,7 +27,7 @@
     "vue": "^3.5.48"
   },
   "devDependencies": {
-    "bun-plugin-vue3": "^1.1.0",
-    "vue-tsgo": "^0.3.0"
+    "@vue/content-mapper": "4.0.0-alpha.19",
+    "bun-plugin-vue3": "^1.1.0"
   }
 }

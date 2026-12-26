@@ -141,11 +141,12 @@ bun run docs             # the docs site, VitePress on :5173
 - **Each app needs its own `bunfig.toml`.** Bun reads plugins from `[serve.static]` next to the
   served entrypoint, so the root one does not reach `apps/*`. Missing, it does not error — a `.vue`
   import resolves to a path string and the page renders blank.
-- **`vue-tsc` does not run on TypeScript 7, and `bun check` skips `.vue` files.** Every `typecheck` is
-  `bun check`, which defers to a package's `check` script: `vue-tsgo --noEmit` in each
-  package with SFCs, TypeScript 6 `tsc` in the Angular demo. Never drop that `check` script — the
-  package would still pass, with its components unchecked. Not `tsgo` — that is the older `@typescript/native-preview` binary. Do not drop `typescript`:
-  tsdown emits declarations with it.
+- **`bun check` skips `.vue` files unless the tsconfig names a content mapper and the command line says
+  `--runExternalCode`.** Every `typecheck` is `bun check`, which defers to a package's `check` script:
+  `bun check --no-script -p tsconfig.vue.json --runExternalCode` in each package with SFCs, TypeScript 6 `tsc`
+  in the Angular demo. Never drop that `check` script — the package would still pass, with its components
+  unchecked — and never move `contentMappers` into `tsconfig.json`: type-aware `bun lint` refuses it. Do not
+  drop `typescript`: tsdown emits declarations with it (ARCHITECTURE.md §1.2).
 - **The credential form is split by purity, not by consumer.** `@oidcraft/core` holds the rules and
   the view — pure, so the OP's server-rendered login screen validates with the same
   `oauthFieldError` a browser binding does, and `@oidcraft/provider/interaction` re-exports them for a host

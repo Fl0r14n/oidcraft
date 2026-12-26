@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, spyOn, test } from 'bun:test'
 import {
+  accessTokenFrom,
+  checkTokenBinding,
   createDpopProof,
   type DpopAnswer,
   type DpopSigner,
@@ -8,6 +10,7 @@ import {
   generateDpopKeys,
   type OpenIdConfig
 } from '@oidcraft/core'
+import { createLocalJWKSet, jwtVerify } from 'jose'
 import { adapter, build, client, drive, ISSUER, loginAndConsent, provider, REDIRECT, useFlow, verifier } from '../test-flow'
 
 /** The proofs `@oidcraft/core` makes, as a browser client uses them, against what this provider accepts (FR-L9, FR-C13). */
@@ -74,6 +77,28 @@ describe('the client library against this provider', () => {
     expect(await defaultOAuthFunctions.refresh(moved, config())).toHaveProperty('error')
     expect(await defaultOAuthFunctions.refresh(moved, config(await signer()))).toHaveProperty('error')
     expect(await defaultOAuthFunctions.refresh(moved, config(key))).toMatchObject({ token_type: 'DPoP' })
+  })
+
+  test('an API holding only the public keys checks a JWT access token and who holds it (FR-L10)', async () => {
+    drive(build({ features: { dpop: true } }))
+    const { clientSecretHash: _, ...spa } = client({ clientId: 'spa', tokenEndpointAuthMethod: 'none', accessTokenFormat: 'jwt' })
+    await adapter.clients.upsert?.(spa)
+    const key = await signer()
+    const { access_token = '' } = (await signIn(key)) ?? {}
+
+    const url = 'https://api.example.com/orders'
+    const keySet = createLocalJWKSet(await (await provider.handle(new Request(`${ISSUER}/jwks`))).json())
+    const api = async (authorization: string, dpop?: string) => {
+      const { payload } = await jwtVerify(accessTokenFrom(authorization)?.token ?? '', keySet, { issuer: ISSUER, typ: 'at+jwt' })
+      return (await checkTokenBinding({ method: 'GET', url, authorization, dpop }, payload, { replay: adapter.replay })).ok
+    }
+
+    const proof = await key.proof({ method: 'GET', url, accessToken: access_token })
+    expect(await api(`DPoP ${access_token}`, proof)).toBe(true)
+    expect(await api(`DPoP ${access_token}`, proof)).toBe(false)
+    expect(await api(`Bearer ${access_token}`)).toBe(false)
+    const thief = await signer()
+    expect(await api(`DPoP ${access_token}`, await thief.proof({ method: 'GET', url, accessToken: access_token }))).toBe(false)
   })
 
   test('answers a proof with a plain token where DPoP is off', async () => {

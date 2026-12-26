@@ -87,8 +87,8 @@ in the `claims` parameter (FR-C22) refuses a login that reports less, but nothin
     `dpop: false`, before updating.
   - A tab still running an older client cannot use a bound token and signs the browser out. An app avoids that by shipping
     the new version with `dpop: false` first, and binding in a later release.
-  - An API that verifies JWT access tokens itself has nothing here to check a proof with: `verifyAccessToken` needs the
-    provider's configuration and storage. A stateless checker, taking the host's own replay store, is next.
+  - An API that verifies JWT access tokens itself checks the proof with `checkTokenBinding` (FR-L10). It demands no nonce:
+    `use_dpop_nonce` at such an API would need a store or a key of its own, and waits for one that asks.
   - Release order: the provider's `Date` header reaches browsers (`cors.ts`) before clocks far off are corrected.
 
 - **Cursor registers without an `application_type` (FR-C9, S-15).** Captured 2026-12-16 from Cursor 3.34.23, which is

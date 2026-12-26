@@ -1,6 +1,7 @@
 export { authorizationUrl } from './authorization'
 export { applyDiscovery, createDiscovery, IssuerMismatchError, needsDiscovery } from './discovery'
 export {
+  accessTokenHash,
   createDpopProof,
   DPOP_ALG,
   DPOP_RETRIES,
@@ -12,6 +13,14 @@ export {
   generateDpopKeys,
   isDpopToken
 } from './dpop'
+export {
+  ASYMMETRIC_ALGS,
+  type DpopExpectations,
+  DpopProofError,
+  type HeaderValue,
+  type VerifiedDpopProof,
+  verifyDpopJwt
+} from './dpop-verify'
 export {
   type AuthorizationOptions,
   type AuthorizationResult,
@@ -43,4 +52,13 @@ export {
 } from './random'
 export { type ParsedRedirect, parseRedirectParameters, type RedirectFlow, type RedirectSource } from './redirect'
 export { assertSecure, InsecureEndpointError, isTenantTemplate, sameIssuer, TENANT_TEMPLATE } from './secure'
+export {
+  accessTokenFrom,
+  type BindingClaims,
+  checkTokenBinding,
+  type ProofReplay,
+  type ResourceRequest,
+  type TokenBindingCheck,
+  type TokenBindingOptions
+} from './token-binding'
 export * from './types'

@@ -50,7 +50,8 @@ allows the `dpop` request header in CORS, and exposes `www-authenticate`, `dpop-
 Turning it on signs nobody out when done in this order:
 
 1. Ship this version with `dpop: false`. A tab still running an older version cannot use a bound token.
-2. Make the APIs accept DPoP beside `Bearer`, and turn it on in the provider (`features: { dpop: true }`).
+2. Make the APIs accept DPoP beside `Bearer`, with `provider.verifyAccessToken` or, where they verify tokens
+   themselves, `checkTokenBinding` from `@oidcraft/core`, and turn it on in the provider (`features: { dpop: true }`).
 3. Remove `dpop: false`. Sessions already open are bound at their next refresh, where the provider allows
    it, as `@oidcraft/provider` does.
 4. Later, register the client with `dpopBoundAccessTokens`, so the provider refuses it a plain token.

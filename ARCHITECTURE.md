@@ -702,7 +702,12 @@ and, with TOTP on, a code, or for an account with no password one of its passkey
 set on such an account takes one of its passkeys. A recovery ends what the lost passkey opened but
 not the passkey, as only its owner knows which one is gone, so the screens after it say to remove it
 (FR-I8). `prompt=select_account` lists the accounts this browser signed in with, from another signed
-cookie. A reset link, and an email sign-in URL (FR-I9), is printed to the console where a deployment
+cookie. Sign-up refuses an address another account, local or brokered, has as a verified `email`,
+which the demo asks its own database, as no store looks up by claim; an unverified one is free, or
+typing someone's address would keep them out. The form says only that the address cannot be used,
+and an email sign-in answers as for any address (FR-I9.2) while its mail tells the owner they have an
+account. An upstream sign-in is not refused: it links by subject alone (FR-F5).
+A reset link, and an email sign-in URL (FR-I9), is printed to the console where a deployment
 would email it; the demo sends no code to type. Asking for one, or
 spending a recovery code, sets a signed cookie naming the interaction, so finishing the reset in the
 same browser returns to that sign-in rather than a dead end; a link opened elsewhere resumes

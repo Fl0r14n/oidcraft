@@ -1,6 +1,6 @@
 /// <reference types="bun" />
 import { chmod, mkdir, writeFile } from 'node:fs/promises'
-import { type ActiveKey, type FullAdapter, generateKey, type Realm, staticKeyStore } from '@oidcraft/adapter'
+import { type ActiveKey, generateKey, type Realm, staticKeyStore } from '@oidcraft/adapter'
 import { createRealms } from '@oidcraft/provider'
 import { screensFor } from '../interaction/screens'
 import { accountStore, createDemoAccounts } from './accounts'
@@ -9,7 +9,7 @@ import { logoutDelivery } from './logout'
 import { control, controlAdapter } from './provider'
 import { seedDemoClient } from './seed'
 import type { Site } from './site'
-import { dropPostgresSchema, isPostgres, openAdapter, storageLocation } from './storage'
+import { dropPostgresSchema, isPostgres, openAdapter, type Storage, storageLocation } from './storage'
 
 /** Off unless OIDCRAFT_REALMS=on: the demo is one issuer, as most deployments are (FR-M4). */
 export const realmsEnabled = optional('OIDCRAFT_REALMS') === 'on'
@@ -48,7 +48,7 @@ const writeKeys = async (id: string, keys: ActiveKey[]) => {
   await chmod(file(id, 'jwks.json'), 0o600)
 }
 
-const storages = new Map<string, FullAdapter>()
+const storages = new Map<string, Storage>()
 const storageOf = async (id: string) => {
   let storage = storages.get(id)
   if (!storage) {
@@ -69,10 +69,10 @@ export const realms = realmsEnabled
       store: controlAdapter.realms,
       realmOf,
       configure: async (realm: Realm) => {
-        const storage = await storageOf(realm.id)
+        const { adapter: storage, emailTaken } = await storageOf(realm.id)
         const name = realm.displayName ?? realm.id
         const accounts = createDemoAccounts(storage, name, realmIssuer(realm.id))
-        sites.set(realm.id, { accounts, screens: screensFor(name, realmIssuer(realm.id)), brokering: false })
+        sites.set(realm.id, { accounts, screens: screensFor(name, realmIssuer(realm.id)), brokering: false, emailTaken })
         return {
           issuer: realmIssuer(realm.id),
           adapter: { ...storage, accounts: accountStore(storage, accounts) },
@@ -84,7 +84,7 @@ export const realms = realmsEnabled
       // The host's half of the lifecycle: storage and keys exist before the realm is served.
       provision: async realm => {
         await writeKeys(realm.id, [await generateKey('ES256'), await generateKey('RS256')])
-        await seedDemoClient(await storageOf(realm.id))
+        await seedDemoClient((await storageOf(realm.id)).adapter)
       },
       retire: async realm => {
         storages.delete(realm.id)

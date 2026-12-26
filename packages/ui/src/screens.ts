@@ -223,7 +223,7 @@ export const createScreens = ({ brand, theme, urls: overrides, minPasswordLength
         status
       }: {
         values?: { name: string; email: string; username: string }
-        errors?: { username?: string | undefined; password?: string | undefined }
+        errors?: { username?: string | undefined; email?: string | undefined; password?: string | undefined }
         notice?: string | undefined
         /** Sign-up with a passkey and no password, for a host that mounts `register-options` (FR-I8). */
         passkeys?: boolean

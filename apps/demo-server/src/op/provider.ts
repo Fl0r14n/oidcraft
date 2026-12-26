@@ -25,7 +25,7 @@ const keys = async () => {
   return staticKeyStore(await devSecret('jwks.json', async () => [await generateKey('ES256'), await generateKey('RS256')]))
 }
 
-const storage = await openStorage({ keys: await keys() })
+const { adapter: storage, emailTaken } = await openStorage({ keys: await keys() })
 
 export const accounts = createDemoAccounts(storage, optional('OIDCRAFT_BRAND_NAME') ?? 'oidcraft', issuer())
 await seedDemoAccounts(accounts, storage)
@@ -74,6 +74,6 @@ export const provider = createProvider({
 })
 
 /** With realms on, the control plane the operator signs in through. */
-export const control: Site = { provider, accounts, screens, brokering: upstreams.length > 0 }
+export const control: Site = { provider, accounts, screens, brokering: upstreams.length > 0, emailTaken }
 
 export { adapter as controlAdapter }

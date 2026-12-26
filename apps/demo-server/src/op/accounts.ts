@@ -121,12 +121,14 @@ const consoleMail = (message: string) => {
 }
 
 /** The demo's mail for an email sign-in (FR-I9): a link, a pointer to the way this account signs in, or nothing at all. */
-export const sendEmailSignIn = (issued: EmailSignInIssue, issuer: string) => {
+export const sendEmailSignIn = (issued: EmailSignInIssue, issuer: string, taken: boolean) => {
   if (issued.ok) {
     consoleMail(`to ${issued.address}: sign in at ${new URL(`/email-sign-in?token=${issued.token}`, issuer)}`)
   } else if (issued.reason === 'passkey' || issued.reason === 'unverified') {
     const way = issued.reason === 'passkey' ? 'its passkey' : 'its password'
     consoleMail(`to ${issued.address}: this account does not sign in by email; use ${way} on the sign-in screen`)
+  } else if (issued.reason === 'unknown' && taken) {
+    consoleMail(`to ${issued.address}: you already have an account here with this address; sign in the way you did before`)
   }
 }
 

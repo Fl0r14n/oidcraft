@@ -10,17 +10,19 @@ const ADDRESS_MESSAGES = {
 } as const
 
 /** Email sign-in (FR-I9): asked for at the sign-in, and the link it sends, which lands outside any interaction. */
-export const emailFlow = ({ provider, accounts, screens, finish }: Kit) => {
+export const emailFlow = ({ site, provider, accounts, screens, finish }: Kit) => {
   // FR-I9.2: every address gets the same page; what is sent, if anything, is the host's, and sign-up only where it is mounted.
   const interaction: Flow = async ({ request, action, view }) => {
     if (action !== 'email' || !movesBrowsers(view)) return undefined
     if (request.method === 'GET') return screens.email(view)
     const address = (await form(request)).get('email') ?? ''
-    const issued = await accounts.emailSignIn.issue(address, view, signUp() ? { signUp: {} } : {})
+    // An address another account has is no new account's; its owner hears so by mail, and this page says nothing (FR-I9.2).
+    const taken = await site.emailTaken(address)
+    const issued = await accounts.emailSignIn.issue(address, view, signUp() && !taken ? { signUp: {} } : {})
     if (!issued.ok && issued.reason === 'address') {
       return screens.email(view, { address, error: ADDRESS_MESSAGES[issued.problem], status: 400 })
     }
-    sendEmailSignIn(issued, provider.config.issuer)
+    sendEmailSignIn(issued, provider.config.issuer, taken)
     return screens.message('Check your email', 'If that address can sign in here by email, a link is on its way. It works once.')
   }
 

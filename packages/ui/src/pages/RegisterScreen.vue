@@ -4,7 +4,7 @@
     <UiAlert v-if="notice">{{ notice }}</UiAlert>
     <form method="post" :action="action" class="space-y-5">
       <UiField id="name" name="name" label="Your name" autocomplete="name" :maxlength="maxLength" :value="values.name" />
-      <UiField id="email" name="email" type="email" label="Email" autocomplete="email" :maxlength="maxLength" :value="values.email" />
+      <UiField id="email" name="email" type="email" label="Email" autocomplete="email" :maxlength="maxLength" :value="values.email" :error="errors.email" />
       <UiField
         id="u"
         name="username"
@@ -46,7 +46,7 @@ defineProps<{
   minLength: number
   maxLength: number
   values: { name: string; email: string; username: string }
-  errors: { username?: string | undefined; password?: string | undefined }
+  errors: { username?: string | undefined; email?: string | undefined; password?: string | undefined }
   notice?: string | undefined
   passkey?: { options: string } | undefined
 }>()

@@ -19,6 +19,8 @@ const USERNAME = `smoke${Date.now().toString(36)}`
 const ADDRESS = `${USERNAME}-mail@example.test`
 const PASSWORDS = ['smoke password one', 'smoke password two', 'smoke password three']
 const ADMIN = 'ada'
+// the verified `email` claim the demo seeds that account with, which is not its username
+const ADMIN_ADDRESS = 'ada@example.invalid'
 const ADMIN_PASSWORD = 'correct horse battery staple'
 
 const mail: string[] = []
@@ -355,6 +357,29 @@ const steps: [string, () => Promise<void>][] = [
       await enterCode()
       await signedIn('/account', USERNAME)
       await signOut('/account')
+    }
+  ],
+  [
+    'sign-up refuses an address another account has, on the form and by email, where only its owner is told',
+    async () => {
+      await press('#sign-in')
+      await at(LOGIN)
+      await press('a[href$="/register"]')
+      await fill('#email', ADMIN_ADDRESS)
+      await fill('#u', `${USERNAME}-again`)
+      await fill('#p', PASSWORDS[0] as string)
+      await submit('/register')
+      await appears('#email-error')
+      await view.navigate(`${OP}/account`)
+      const since = mail.length
+      await press('#sign-in')
+      await at(LOGIN)
+      await press('a[href$="/email"]')
+      await fill('#e', ADMIN_ADDRESS)
+      await submit('/email')
+      const sent = await until('the mail to the address', async () => mail.slice(since).find(line => line.includes(ADMIN_ADDRESS)))
+      if (sent.includes('/email-sign-in?token=')) throw new Error(`a taken address was sent a sign-up link: ${sent}`)
+      await view.navigate(`${OP}/account`)
     }
   ],
   [

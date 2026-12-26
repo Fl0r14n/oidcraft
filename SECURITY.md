@@ -14,9 +14,10 @@ versions it affects once the fix is out.
 
 Fixes go into the latest published version of each `@oidcraft/*` package only.
 
-| Package              | Do not use                                                                           |
-| -------------------- | ------------------------------------------------------------------------------------ |
-| `@oidcraft/provider` | 0.3.0 and earlier: a session takeover through `sid`, and other faults fixed in 0.4.0 |
+| Package              | Do not use                                                                                                  |
+| -------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `@oidcraft/provider` | 0.3.0 and earlier: a session takeover through `sid`, and other faults fixed in 0.4.0                        |
+| `@oidcraft/provider` | 0.12.0 and earlier on `node:http`, `node:https` or Express 4: one request ends the process, fixed in 0.12.1 |
 
 The unscoped `oidcraft` package on npm is a name reservation, not the provider.
 

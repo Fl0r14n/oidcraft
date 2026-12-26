@@ -169,7 +169,7 @@
     },
     "packages/provider": {
       "name": "@oidcraft/provider",
-      "version": "0.12.0",
+      "version": "0.12.1",
       "dependencies": {
         "@oidcraft/adapter": "workspace:^",
         "@oidcraft/core": "workspace:^",
@@ -278,7 +278,7 @@
     },
     "packages/vue": {
       "name": "@oidcraft/vue",
-      "version": "12.0.0",
+      "version": "12.0.1",
       "dependencies": {
         "@oidcraft/client": "workspace:^",
         "@oidcraft/core": "workspace:^",

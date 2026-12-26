@@ -49,7 +49,7 @@ export type GrantsTable = {
 }
 
 export type IdentitiesTable = {
-  provider: string
+  upstream: string
   subject: string
   account_id: string
   email: string | null

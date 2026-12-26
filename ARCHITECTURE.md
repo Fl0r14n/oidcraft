@@ -491,7 +491,7 @@ erDiagram
 | `oidc_sessions`    | `id`                             | account; upstream session (`idp`, `upstream_session_id`); its `clients`, a JSON list |
 | `oidc_grants`      | `id`; `account_id` + `client_id` | account, client                                                                      |
 | `oidc_artifacts`   | `kind` + `id`                    | client, account, grant and family, each where it has one                             |
-| `oidc_identities`  | `provider` + `subject`           | account; `provider` is the upstream                                                  |
+| `oidc_identities`  | `upstream` + `subject`           | account                                                                              |
 | `oidc_credentials` | `account_id`; `username`         | account                                                                              |
 | `oidc_passkeys`    | `credential_id`                  | account                                                                              |
 | `oidc_replay`      | `namespace` + `value`            |                                                                                      |

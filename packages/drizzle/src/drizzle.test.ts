@@ -40,6 +40,20 @@ describe('drizzle adapter', () => {
     expect(plan.map(row => row.detail).join(' ')).toContain('oidc_artifacts_grant_idx')
   })
 
+  // NFR-D6: a link lost in the rename would send its person through sign-up again.
+  test('an identity linked before migration 0010 is still found after it', async () => {
+    const sqlite = new Database(':memory:')
+    const run = (migrations: typeof SQLITE_MIGRATIONS) => {
+      for (const statement of migrations.flatMap(migration => migration.statements)) sqlite.run(statement)
+    }
+    const renamed = SQLITE_MIGRATIONS.findIndex(migration => migration.id === '0010_identity_upstream')
+    run(SQLITE_MIGRATIONS.slice(0, renamed))
+    sqlite.run("insert into oidc_identities (provider, subject, account_id, claims, linked_at) values ('google', 's1', 'u1', '{}', 5)")
+    run(SQLITE_MIGRATIONS.slice(renamed))
+    const adapter = drizzleAdapter({ db: drizzle({ client: sqlite }), keys: await generatedKeyStore(), accounts })
+    expect(await adapter.identities.find('google', 's1')).toMatchObject({ upstream: 'google', accountId: 'u1', createdAt: 5 })
+  })
+
   test('an artifact is stored in real columns, not one JSON blob', async () => {
     const { db, adapter } = await fresh()
     await adapter.artifacts.upsert({

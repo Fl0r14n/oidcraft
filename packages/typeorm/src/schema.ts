@@ -117,7 +117,7 @@ const entitiesFor = (dialect: 'sqlite' | 'postgres' | 'mysql') => {
     name: 'oidc_identities',
     tableName: 'oidc_identities',
     columns: {
-      provider: key(255, { primary: true }),
+      upstream: key(255, { primary: true }),
       subject: key(255, { primary: true }),
       account_id: key(255),
       email: text({ nullable: true }),

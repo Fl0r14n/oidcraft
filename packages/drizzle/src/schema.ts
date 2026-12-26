@@ -78,14 +78,14 @@ export const grants = sqliteTable(
 export const identities = sqliteTable(
   'oidc_identities',
   {
-    provider: text('provider').notNull(),
+    upstream: text('upstream').notNull(),
     subject: text('subject').notNull(),
     accountId: text('account_id').notNull(),
     email: text('email'),
     claims: text('claims', { mode: 'json' }).notNull(),
     linkedAt: integer('linked_at').notNull()
   },
-  table => [primaryKey({ columns: [table.provider, table.subject] }), index('oidc_identities_account_idx').on(table.accountId)]
+  table => [primaryKey({ columns: [table.upstream, table.subject] }), index('oidc_identities_account_idx').on(table.accountId)]
 )
 
 export const replay = sqliteTable(

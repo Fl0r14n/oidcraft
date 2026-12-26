@@ -93,14 +93,14 @@ export const mysqlTables = (database?: string) => {
   const identities = table(
     'oidc_identities',
     {
-      provider: varchar('provider', { length: 255 }).notNull(),
+      upstream: varchar('upstream', { length: 255 }).notNull(),
       subject: varchar('subject', { length: 255 }).notNull(),
       accountId: varchar('account_id', { length: 255 }).notNull(),
       email: text('email'),
       claims: json('claims').notNull(),
       linkedAt: millis('linked_at').notNull()
     },
-    t => [primaryKey({ columns: [t.provider, t.subject] }), index('oidc_identities_account_idx').on(t.accountId)]
+    t => [primaryKey({ columns: [t.upstream, t.subject] }), index('oidc_identities_account_idx').on(t.accountId)]
   )
 
   const replay = table(

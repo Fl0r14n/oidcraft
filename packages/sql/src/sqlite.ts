@@ -79,6 +79,12 @@ export const SQLITE_MIGRATIONS: Migration[] = [
     // so nothing reads `user_code`; the column stays for a server of the release before, which still writes it (NFR-D6).
     id: '0009_artifact_indexes',
     statements: ['create index oidc_artifacts_account_idx on oidc_artifacts (account_id)', 'drop index oidc_artifacts_user_code_idx']
+  },
+  {
+    // FR-F5: the external provider is the upstream, as every type names it. A server of the release before cannot read
+    // linked identities once this ran: its upstream sign-ins fail until it is replaced (NFR-D6).
+    id: '0010_identity_upstream',
+    statements: ['alter table oidc_identities rename column provider to upstream']
   }
 ]
 export type { Migration } from './migration'

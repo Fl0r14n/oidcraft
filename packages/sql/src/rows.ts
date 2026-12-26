@@ -38,7 +38,7 @@ export type GrantRow = {
 }
 
 export type IdentityRow = {
-  provider: string
+  upstream: string
   subject: string
   account_id: string
   email: string | null

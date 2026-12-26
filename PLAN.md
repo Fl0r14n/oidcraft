@@ -102,6 +102,10 @@ in the `claims` parameter (FR-C22) refuses a login that reports less, but nothin
   - Migration `0009_artifact_indexes` adds an index by account and drops the one on `user_code`. Run it before the release:
     without it a password reset scans. The column `user_code` is no longer written and stays, since a server of the
     release before writes it; drop it in the release after (NFR-D6).
+  - Migration `0010_identity_upstream` renames `oidc_identities.provider` to `upstream`. A server of the release before
+    fails on that table once it ran, so a host that links upstream identities runs it with the release, not days ahead; a
+    host that does not is unaffected. A host whose drizzle-kit generates migrations from our tables is asked about it, and must answer _rename_:
+    a dropped and a new column loses which upstream each link is for.
   - `ActiveKey` is a `LocalKey` or an `ExternalKey` (FR-C10): code that reads `privateJwk` off one checks for `sign` first.
   - Tokens are signed before what was presented is spent (NFR-D7): `accessTokenClaims` and `accounts.claims` now run
     before the consume, so also for a redemption that then loses a race.

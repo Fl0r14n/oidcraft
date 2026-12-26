@@ -4,7 +4,7 @@ import { json, parse } from '../encoding'
 import type { IdentityRow, Read } from '../rows'
 
 const toRow = (identity: LinkedIdentity): IdentityRow => ({
-  provider: identity.upstream,
+  upstream: identity.upstream,
   subject: identity.subject,
   account_id: identity.accountId,
   email: identity.email ?? null,
@@ -14,7 +14,7 @@ const toRow = (identity: LinkedIdentity): IdentityRow => ({
 
 const toIdentity = (row: Read<IdentityRow>): LinkedIdentity => ({
   accountId: row.account_id,
-  upstream: row.provider,
+  upstream: row.upstream,
   subject: row.subject,
   ...(row.email && { email: row.email }),
   claims: parse<Record<string, unknown>>(row.claims),
@@ -23,7 +23,7 @@ const toIdentity = (row: Read<IdentityRow>): LinkedIdentity => ({
 
 export const createLinkedIdentityStore = (db: Database): LinkedIdentityStore => ({
   async find(upstream, subject) {
-    const row = await db.one('oidc_identities', { provider: upstream, subject })
+    const row = await db.one('oidc_identities', { upstream, subject })
     return row && toIdentity(row)
   },
 
@@ -34,9 +34,9 @@ export const createLinkedIdentityStore = (db: Database): LinkedIdentityStore => 
 
   async upsert(identity) {
     const row = toRow(identity)
-    const { provider: _, subject: __, ...set } = row
-    await db.upsert('oidc_identities', row, ['provider', 'subject'], set)
+    const { upstream: _, subject: __, ...set } = row
+    await db.upsert('oidc_identities', row, ['upstream', 'subject'], set)
   },
 
-  destroy: (upstream, subject) => db.destroy('oidc_identities', { provider: upstream, subject })
+  destroy: (upstream, subject) => db.destroy('oidc_identities', { upstream, subject })
 })

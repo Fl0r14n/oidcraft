@@ -88,14 +88,14 @@ export const postgresTables = (schema?: string) => {
   const identities = table(
     'oidc_identities',
     {
-      provider: text('provider').notNull(),
+      upstream: text('upstream').notNull(),
       subject: text('subject').notNull(),
       accountId: text('account_id').notNull(),
       email: text('email'),
       claims: json('claims').notNull(),
       linkedAt: millis('linked_at').notNull()
     },
-    t => [primaryKey({ columns: [t.provider, t.subject] }), index('oidc_identities_account_idx').on(t.accountId)]
+    t => [primaryKey({ columns: [t.upstream, t.subject] }), index('oidc_identities_account_idx').on(t.accountId)]
   )
 
   const replay = table(

@@ -43,6 +43,9 @@ How to pick:
   `TYPEORM_MYSQL_MIGRATIONS`). You run them
   with your own tooling: the library never creates or alters a table at startup (FR-A4,
   [ARCHITECTURE.md §4.2](/reference/architecture#_4-2-schema-ownership)).
+- **Generating migrations with drizzle-kit instead** works from the same table definitions. When it asks
+  whether a column is new or renamed, `oidc_identities.upstream` is `provider` renamed (migration
+  `0010_identity_upstream`).
 - **MySQL and MariaDB are one dialect.** `MYSQL_MIGRATIONS` serves both, and every adapter writes
   only what both servers accept, over `mysql2` (Kysely's `MysqlDialect`, `drizzle-orm/mysql2` with
   `tables: mysqlTables()`, or a TypeORM `DataSource` of type `mysql` or `mariadb`). The tables are

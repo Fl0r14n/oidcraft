@@ -1,6 +1,8 @@
 <template>
   <UiSection title="Upstream providers">
-    <template #description>Other identity providers people can sign in with. They are set in the deployment's configuration, not here.</template>
+    <template #description
+      >Other identity providers people can sign in with. They are set in the deployment's configuration, not here.</template
+    >
     <UiAlert v-if="error">{{ error }}</UiAlert>
     <ul class="divide-y divide-rule rounded-sheet border border-rule bg-sheet">
       <li v-for="upstream in upstreams" :key="upstream.id" class="px-4 py-3 text-sm">

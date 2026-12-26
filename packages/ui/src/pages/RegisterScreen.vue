@@ -1,10 +1,20 @@
 <template>
   <UiCard title="Create an account">
-    <template #subtitle>to continue to <strong class="font-semibold text-ink">{{ clientName }}</strong></template>
+    <template #subtitle
+      >to continue to <strong class="font-semibold text-ink">{{ clientName }}</strong></template
+    >
     <UiAlert v-if="notice">{{ notice }}</UiAlert>
     <form method="post" :action="action" class="space-y-5">
       <UiField id="name" name="name" label="Your name" autocomplete="name" :maxlength="maxLength" :value="values.name" />
-      <UiField id="email" name="email" type="email" label="Email" autocomplete="email" :maxlength="maxLength" :value="values.email" :error="errors.email" />
+      <UiField
+        id="email"
+        name="email"
+        type="email"
+        label="Email"
+        autocomplete="email"
+        :maxlength="maxLength"
+        :value="values.email"
+        :error="errors.email" />
       <UiField
         id="u"
         name="username"

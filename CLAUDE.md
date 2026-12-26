@@ -46,7 +46,7 @@ Read the relevant one before anything else.
   turns a reference into what it names, `redeem*` is every grant type; `xOf` never refuses, `xFor`
   may, `xFrom` refuses malformed untrusted input. `on*` is only ever an event, never a hook. A
   refusal is `{ ok: false, reason }`.
-- Formatting is settled by `biome.json` and applied by `bun run format`. Do not argue with it.
+- Formatting is settled by `[fmt]` in the root `bunfig.toml` and applied by `bun run format`. Do not argue with it.
 
 ## Hard rules
 
@@ -84,8 +84,8 @@ bun run dev:server
 bun run dev:client
 bun run typecheck        # bun check everywhere; it runs a package's `check` script when there is one
 bun run test
-bun run lint             # biome check ., then bun lint for the promise rules (bunfig.toml); it needs a build
-bun run format           # biome check --write .
+bun run lint             # bun lint with .oxlintrc.json, which also covers .vue scripts; it needs a build
+bun run format           # bun fmt
 bun run conformance      # OpenID Foundation suite against apps/demo-server
 bun run smoke            # the demo apps clicked through in a headless browser (Bun.WebView); a Chromium
                          # it does not find on PATH is named by BUN_CHROME_PATH
@@ -136,8 +136,7 @@ bun run docs             # the docs site, VitePress on :5173
 - **There is no build step for the apps.** `bun index.html` is the client — Bun bundles Vue, compiles Tailwind
   and inlines `OIDCRAFT_PUBLIC_*` itself. The server runs from source. Do not add a bundler or a
   `dist/`; `build` scripts are typechecks. The one exception is `apps/docs`: VitePress, with Vite
-  contained there, built by its `bundle` script and deployed by `docs.yml` (ARCHITECTURE.md §8.5). Biome's markdown
-  formatter flattens YAML front-matter, so `biome.json` leaves `apps/docs/**/*.md` unformatted.
+  contained there, built by its `bundle` script and deployed by `docs.yml` (ARCHITECTURE.md §8.5).
 - **Each app needs its own `bunfig.toml`.** Bun reads plugins from `[serve.static]` next to the
   served entrypoint, so the root one does not reach `apps/*`. Missing, it does not error — a `.vue`
   import resolves to a path string and the page renders blank.

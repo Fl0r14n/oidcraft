@@ -1,4 +1,4 @@
-import { type FromKvOptions, type FullAdapter, fromKv, type KvEntry, type KvStore } from '@oidcraft/adapter'
+import { fromKv, type FromKvOptions, type FullAdapter, type KvEntry, type KvStore } from '@oidcraft/adapter'
 
 /** One Redis command as the host's client sends it, e.g. ioredis `(command, args) => redis.call(command, ...args)`. */
 export type RedisCommand = (command: string, args: string[]) => Promise<unknown>

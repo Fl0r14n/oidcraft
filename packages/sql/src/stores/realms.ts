@@ -1,5 +1,5 @@
 import type { Realm, RealmStore } from '@oidcraft/adapter'
-import { type ColumnsOf, changedColumns } from '../columns'
+import { changedColumns, type ColumnsOf } from '../columns'
 import type { Database } from '../database'
 import { json, parse } from '../encoding'
 import type { Read, RealmRow } from '../rows'

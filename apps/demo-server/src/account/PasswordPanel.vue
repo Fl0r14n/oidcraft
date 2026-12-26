@@ -5,8 +5,8 @@
         emailOnly
           ? 'You sign in by email and have no password. Adding one takes a sign-in by email from the last few minutes.'
           : passwordless
-          ? 'You sign in with a passkey and have no password. Adding one lets you sign in with it too, and turn on two-step verification.'
-          : 'Changing it keeps you signed in here. Other places you signed in stay signed in until they expire.'
+            ? 'You sign in with a passkey and have no password. Adding one lets you sign in with it too, and turn on two-step verification.'
+            : 'Changing it keeps you signed in here. Other places you signed in stay signed in until they expire.'
       }}
     </template>
     <form class="max-w-md space-y-5 rounded-sheet border border-rule bg-sheet p-6" @submit.prevent="change">

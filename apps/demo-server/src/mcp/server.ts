@@ -1,7 +1,7 @@
 /// <reference types="bun" />
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js'
-import { type Provider, protectedResourceMetadata, protectedResourceMetadataUrl, type ResourceDescriptor } from '@oidcraft/provider'
+import { protectedResourceMetadata, protectedResourceMetadataUrl, type Provider, type ResourceDescriptor } from '@oidcraft/provider'
 import { safeFetch } from '@oidcraft/provider/runtimes/bun'
 import { issuer, optional } from '../op/env'
 

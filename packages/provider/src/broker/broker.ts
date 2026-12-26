@@ -1,6 +1,6 @@
 import {
-  type AuthorizationResult,
   applyDiscovery,
+  type AuthorizationResult,
   beginAuthorization,
   type CallbackCheck,
   completeAuthorization,

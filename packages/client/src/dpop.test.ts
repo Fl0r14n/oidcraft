@@ -2,8 +2,8 @@ import 'fake-indexeddb/auto'
 import { afterAll, afterEach, beforeEach, describe, expect, it, jest, spyOn } from 'bun:test'
 import {
   createDpopProof,
-  type DpopSigner,
   defaultOAuthFunctions,
+  type DpopSigner,
   dpopThumbprint,
   generateDpopKeys,
   type OAuthFunctions,

@@ -11,7 +11,7 @@ How oidcraft is built. `REQUIREMENTS.md` says what it must do; every section her
 | **TypeScript**       | 7.1.x      | `bun check`, which reads `.vue` files through `@vue/content-mapper` (§1.2); `typescript` stays for tsdown's declaration emit.                            |
 | **Tailwind**         | 4.3.x      | Styling for both apps, via `bun-plugin-tailwind`. No other CSS pipeline.                                                                                 |
 | **@vuetify/v0**      | 1.3.x      | Headless Vue primitives, in the **admin surface only** (§8.1). Vue 3.5 is its only dependency.                                                           |
-| **Biome**            | 2.6.x      | Lint and format. `biome.json` settles formatting; it is not a matter of preference.                                                                      |
+| **Format and lint**  | with Bun   | `bun fmt`, settled by `[fmt]` in the root `bunfig.toml`, and `bun lint`, by `.oxlintrc.json` (§10).                                                      |
 | **jose**             | ^6         | The only third-party runtime dependency. WebCrypto-backed, runtime-agnostic (NFR-D4).                                                                    |
 | **@oidcraft/core**   | workspace  | The protocol, shared by the provider and every client binding (§2.1). Published; a dependency of each.                                                   |
 | **@oidcraft/client** | workspace  | The stateful client runtime, shared by the client bindings only (§2.1). Published; never the server's.                                                   |
@@ -854,7 +854,7 @@ forced by two facts that conflict inside one install:
 - `@angular/compiler-cli` requires `typescript >=6.0 <6.1`, and this workspace is on 7.
 - Angular requires exactly **one** copy of `@angular/core` across an app and every library linked
   into it. Two fail as `Property '_desc' is protected but type 'InjectionToken<T>' is not a class
-  derived from 'InjectionToken<T>'`.
+derived from 'InjectionToken<T>'`.
 
 bun hoists `@angular/compiler-cli` to the root, where it finds TypeScript 7. So the app has its own
 `bun install` with **only** the compiler toolchain — `@angular/build`, `@angular/cli`,
@@ -923,7 +923,7 @@ the browser breaks. Only a whole literal `process.env.X` is substituted.
 - **A field that restricts a stored artifact is checked as present where it is read.** A payload
   written by an earlier release lacks what was added since, and absent must mean refused, never
   unrestricted (NFR-D6): a refresh token without its `family` is refused, not given a new one.
-- 140 columns, single quotes, no semicolons, no trailing commas, 2-space indent — `biome.json`
+- 140 columns, single quotes, no semicolons, no trailing commas, 2-space indent — `[fmt]` in `bunfig.toml`
   settles it and `bun run format` applies it.
 
 ### 9.3 Names
@@ -1005,10 +1005,11 @@ silently when missing (§1.1).
 
 ## 10. Testing
 
-The gate is `.github/workflows/ci.yml` on every push and pull request: `biome ci`, then `build`
+The gate is `.github/workflows/ci.yml` on every push and pull request: `bun fmt --check`, then `build`
 (which runs `verify-entries`), then `typecheck`, then `bun lint`, then `bun test --parallel` — locally, `bun run verify`.
-`bun lint` runs only the promise rules, a dropped `await` being a check that never ran; `bunfig.toml` names them,
-and it reads no `.vue` file. Build precedes both because the apps resolve `@oidcraft/provider` through its exports map into
+`bun lint` reads types for its promise rules, a dropped `await` being a check that never ran. Its config is
+`.oxlintrc.json` and not `[lint]` in `bunfig.toml`, because only that form lints the script of a `.vue` file;
+templates, and the rules that need types, stay unchecked there. Build precedes both because the apps resolve `@oidcraft/provider` through its exports map into
 `dist/`, which a fresh clone lacks.
 
 - **Adapter conformance** — `adapterConformance(create, { implements })`, the published

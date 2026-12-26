@@ -7,8 +7,8 @@ import { createProvider } from './provider'
  * NFR-D1 promises "a working OP, in memory, in under 30 lines and with no database". A promise with
  * a number in it is worth counting rather than asserting, so this counts it.
  */
-const EXAMPLE = `import { createProvider } from '@oidcraft/provider'
-import { memoryAdapter } from '@oidcraft/adapter/memory'
+const EXAMPLE = `import { memoryAdapter } from '@oidcraft/adapter/memory'
+import { createProvider } from '@oidcraft/provider'
 
 const adapter = await memoryAdapter({
   accounts: {

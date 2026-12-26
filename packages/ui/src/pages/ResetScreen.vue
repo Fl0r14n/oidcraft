@@ -4,7 +4,7 @@
       {{ passkey ? 'Choose a new password, or add a new passkey.' : '' }} Signing in again is needed everywhere once it changes.
     </template>
     <form method="post" :action="action" class="space-y-5">
-      <input type="hidden" name="token" :value="token">
+      <input type="hidden" name="token" :value="token" />
       <UiField
         id="p"
         name="password"

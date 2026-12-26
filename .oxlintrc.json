@@ -1,0 +1,35 @@
+{
+  "plugins": ["typescript", "unicorn"],
+  "categories": { "correctness": "error" },
+  "options": { "typeAware": true },
+  "rules": {
+    "eqeqeq": ["error", "always", { "null": "ignore" }],
+    "no-var": "error",
+    "prefer-const": "error",
+    "no-unused-vars": ["error", { "argsIgnorePattern": "^_", "varsIgnorePattern": "^_", "ignoreRestSiblings": true }],
+    "typescript/consistent-type-imports": "error",
+    "typescript/no-non-null-assertion": "error",
+    "unicorn/prefer-node-protocol": "error",
+    "typescript/no-floating-promises": "error",
+    "typescript/no-misused-promises": "error",
+    "typescript/await-thenable": "error",
+    "typescript/no-base-to-string": "off",
+    "typescript/no-duplicate-type-constituents": "off",
+    "typescript/no-misused-spread": "off",
+    "typescript/no-redundant-type-constituents": "off",
+    "typescript/restrict-template-expressions": "off",
+    "typescript/triple-slash-reference": "off",
+    "typescript/unbound-method": "off",
+    "unicorn/no-invalid-fetch-options": "off",
+    "unicorn/no-useless-fallback-in-spread": "off",
+    "unicorn/no-useless-spread": "off"
+  },
+  "overrides": [
+    {
+      "files": ["apps/demo-react/**", "packages/react/**"],
+      "plugins": ["typescript", "unicorn", "react", "jsx-a11y"],
+      "rules": { "react/exhaustive-deps": "error", "react/rules-of-hooks": "error", "react/refs": "off" }
+    },
+    { "files": ["**/*.test.ts", "**/*.test.tsx"], "rules": { "typescript/no-misused-promises": "off" } }
+  ]
+}

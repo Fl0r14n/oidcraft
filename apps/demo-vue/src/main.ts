@@ -1,7 +1,7 @@
 import { BRAND } from '@oidcraft/ui/components'
 import { createOAuth } from '@oidcraft/vue'
-import App from './App.vue'
 import { bootstrapApp } from './app'
+import App from './App.vue'
 import { oauthCallbackGuard } from './guards'
 
 const issuerPath = process.env.OIDCRAFT_PUBLIC_ISSUER || 'http://localhost:3001'

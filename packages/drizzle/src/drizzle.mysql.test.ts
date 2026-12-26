@@ -1,7 +1,7 @@
 import { afterAll, describe, expect, test } from 'bun:test'
 import { generatedKeyStore } from '@oidcraft/adapter'
 import { adapterConformance } from '@oidcraft/adapter/conformance'
-import { DROP_TIMEOUT, dropDatabases, freshDatabase, MYSQL_SERVERS, migrateDatabase } from '@oidcraft/sql/testing/mysql'
+import { DROP_TIMEOUT, dropDatabases, freshDatabase, migrateDatabase, MYSQL_SERVERS } from '@oidcraft/sql/testing/mysql'
 import { drizzle } from 'drizzle-orm/mysql2'
 import { createPool } from 'mysql2/promise'
 import { drizzleAdapter, mysqlTables } from './index'

@@ -2,7 +2,7 @@ name: ci
 
 on:
   push:
-    branches: [ main ]
+    branches: [main]
   pull_request:
 
 permissions:
@@ -58,21 +58,20 @@ jobs:
         with:
           bun-version: latest
       - run: bun install --frozen-lockfile
-      # biome ci, not the `lint` script — that one rewrites files instead of failing
-      - run: bunx biome ci .
+      - run: bun fmt --check
       # build first: the apps resolve `@oidcraft/provider` through its exports map, which points into
       # packages/provider/dist, so on a fresh clone typecheck cannot resolve the package until it
       # exists. It also runs each package's verify-entries, which catches an import leaking across a package.
       - run: bun run build
       - run: bun run typecheck
-      # The promise rules, which read types from the built packages
+      # After the build: its rules read types from the built packages
       - run: bun lint --no-script
       - run: bun test --parallel
       # Everything above runs on Bun; this loads every entry on the oldest Node engines claims, 24.7
       # (FR-R3). 0.1.0 claimed Node 22 while an entry needed a node:crypto export from 24.7.
       - uses: actions/setup-node@v7
         with:
-          node-version: "24.7"
+          node-version: '24.7'
       - run: node scripts/load-entries.mjs
 
   # The demo apps clicked through in a headless browser: what `verify` cannot see shows only on a click.
@@ -104,29 +103,29 @@ jobs:
       matrix:
         include:
           - plan: oidc
-            args: ""
-            profile: ""
-            forget_consent: ""
+            args: ''
+            profile: ''
+            forget_consent: ''
           - plan: formpost
             args: formpost
-            profile: ""
-            forget_consent: ""
+            profile: ''
+            forget_consent: ''
           - plan: logout
             args: logout
-            profile: ""
-            forget_consent: ""
+            profile: ''
+            forget_consent: ''
           - plan: frontchannel
             args: frontchannel
-            profile: ""
-            forget_consent: ""
+            profile: ''
+            forget_consent: ''
           - plan: backchannel
             args: backchannel
-            profile: ""
-            forget_consent: ""
+            profile: ''
+            forget_consent: ''
           - plan: fapi
             args: fapi
             profile: fapi2
-            forget_consent: "on"
+            forget_consent: 'on'
     name: conformance (${{ matrix.plan }})
     env:
       # The checkout and the images move together; bump both by changing this one value.

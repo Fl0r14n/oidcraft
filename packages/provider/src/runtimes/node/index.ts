@@ -3,7 +3,7 @@ import { lookup } from 'node:dns/promises'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { request as httpsRequest } from 'node:https'
 import { Readable } from 'node:stream'
-import { type ClientCertificate, createSafeFetch, type ProxyTrust, proxiedClientIp, type RequestContext } from '@oidcraft/provider'
+import { type ClientCertificate, createSafeFetch, proxiedClientIp, type ProxyTrust, type RequestContext } from '@oidcraft/provider'
 
 export type NodeBridgeOptions = {
   /** The header a proxy that is the only route in reports the client in: `true` the right-most `X-Forwarded-For` hop (FR-R4, NFR-S6). */

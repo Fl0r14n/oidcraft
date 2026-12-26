@@ -1,8 +1,10 @@
 <template>
   <UiCard title="Sign in">
-    <template #subtitle>as <strong id="address" class="font-semibold text-ink">{{ address }}</strong></template>
+    <template #subtitle
+      >as <strong id="address" class="font-semibold text-ink">{{ address }}</strong></template
+    >
     <form method="post" :action="action" class="space-y-5">
-      <input type="hidden" name="token" :value="token">
+      <input type="hidden" name="token" :value="token" />
       <p class="text-sm">This signs this browser in as that address. If you did not ask for the link, close this page.</p>
       <UiButton type="submit" class="w-full">Sign in</UiButton>
     </form>

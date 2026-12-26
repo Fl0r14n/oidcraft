@@ -6,7 +6,7 @@
       code ? 'h-14 text-center text-2xl font-semibold tracking-[0.3em] tabular-nums uppercase' : 'h-11 text-[0.9375rem]',
       invalid ? 'border-danger' : 'border-rule'
     ]"
-    :aria-invalid="invalid || undefined">
+    :aria-invalid="invalid || undefined" />
 </template>
 
 <script setup lang="ts">

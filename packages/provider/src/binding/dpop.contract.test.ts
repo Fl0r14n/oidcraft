@@ -3,9 +3,9 @@ import {
   accessTokenOf,
   checkTokenBinding,
   createDpopProof,
+  defaultOAuthFunctions,
   type DpopAnswer,
   type DpopSigner,
-  defaultOAuthFunctions,
   dpopThumbprint,
   generateDpopKeys,
   type OpenIdConfig

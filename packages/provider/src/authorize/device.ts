@@ -9,7 +9,7 @@ import { readForm } from '../form'
 import { readArtifact, type Stored, writeArtifact } from '../payloads'
 import { bindBrowser } from '../session/browser'
 import type { Binding } from '../token/issue'
-import { type Answer, type Approval, answer, DEFAULT_INTERVAL, type Flow, type Polled, redeem } from './decoupled'
+import { type Answer, answer, type Approval, DEFAULT_INTERVAL, type Flow, type Polled, redeem } from './decoupled'
 
 // RFC 8628 §6.1: base32 without what is misread or misheard: no 0/O, 1/I/L, or U (heard as V).
 const ALPHABET = 'BCDFGHJKMNPQRSTVWXYZ23456789'

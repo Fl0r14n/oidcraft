@@ -1,7 +1,7 @@
 import { DPOP_RETRIES, type DpopAnswer } from '@oidcraft/core'
 import { createOAuth, type OAuth, type OAuthConfig } from '@oidcraft/vue'
 import axios, { type AxiosAdapter, type AxiosInstance, type CreateAxiosDefaults, type InternalAxiosRequestConfig } from 'axios'
-import { type App, hasInjectionContext, type InjectionKey, inject } from 'vue'
+import { type App, hasInjectionContext, inject, type InjectionKey } from 'vue'
 
 // `@oidcraft/vue` by package name, never relatively: an inlined copy would carry a second `oauthKey`.
 

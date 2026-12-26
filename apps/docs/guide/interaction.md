@@ -49,19 +49,19 @@ already do.
 
 ## When the provider suspends
 
-| The request, against the browser's session | What happens |
-| --- | --- |
-| No session | `login` interaction |
-| `prompt=login` or `prompt=select_account` | `login` interaction, even with a live session (FR-I5) |
-| Session older than `max_age` | `login` interaction (FR-C16) |
-| `acr_values` given and the session's `acr` is not one of them | `login` interaction, once (FR-C16) |
-| Signed in, but the account's grant for this client lacks a requested scope | `consent` interaction |
-| A claim requested by name in `claims` that the grant does not cover (OIDC Core §5.5) | `consent` interaction (FR-C22) |
-| An essential `acr` in `claims` the session does not meet, or a `sub` in it naming someone else | `login` interaction (FR-C22) |
-| `authorization_details` not yet approved for this exact request (RFC 9396) | `consent` interaction (FR-C15) |
-| `prompt=consent` | `consent` interaction |
-| `prompt=none` and any of the above | No interaction: `login_required` or `consent_required` goes to the client (FR-I5) |
-| End-session with a live session and no `id_token_hint` | `logout` interaction |
+| The request, against the browser's session                                                     | What happens                                                                      |
+| ---------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| No session                                                                                     | `login` interaction                                                               |
+| `prompt=login` or `prompt=select_account`                                                      | `login` interaction, even with a live session (FR-I5)                             |
+| Session older than `max_age`                                                                   | `login` interaction (FR-C16)                                                      |
+| `acr_values` given and the session's `acr` is not one of them                                  | `login` interaction, once (FR-C16)                                                |
+| Signed in, but the account's grant for this client lacks a requested scope                     | `consent` interaction                                                             |
+| A claim requested by name in `claims` that the grant does not cover (OIDC Core §5.5)           | `consent` interaction (FR-C22)                                                    |
+| An essential `acr` in `claims` the session does not meet, or a `sub` in it naming someone else | `login` interaction (FR-C22)                                                      |
+| `authorization_details` not yet approved for this exact request (RFC 9396)                     | `consent` interaction (FR-C15)                                                    |
+| `prompt=consent`                                                                               | `consent` interaction                                                             |
+| `prompt=none` and any of the above                                                             | No interaction: `login_required` or `consent_required` goes to the client (FR-I5) |
+| End-session with a live session and no `id_token_hint`                                         | `logout` interaction                                                              |
 
 A suspended request answers with a plain redirect:
 
@@ -83,22 +83,22 @@ abandoned one; it expires, and the client never hears back.
 
 <<< @/samples/interaction.test.ts#read{ts}
 
-| Field | What it is for |
-| --- | --- |
-| `kind` | `'login'`, `'consent'` or `'logout'`: which screen to show |
-| `clientId` | Who is asking. The view carries no display name; read the client, as above |
-| `scopes` | The scopes requested — what a consent screen lists |
-| `claims` | Claims the `claims` parameter asks for beyond what the scopes release; a consent screen lists these too (FR-C22) |
-| `prompt` | `login`, `consent`, `select_account` as requested (`none` never gets here) |
-| `loginHint` | `login_hint`, to prefill the username |
-| `acrValues` | `acr_values`, any `acr` the `claims` parameter names, or the client's `default_acr_values`: the authentication strength the client asked for |
-| `maxAge` | `max_age` in seconds, when the client capped session age |
-| `uiLocales` | `ui_locales`, in preference order, to choose the screen's language (FR-I6) |
-| `redirectUri` | Where the person goes afterwards. Show its host on a consent screen: a client registered by metadata document can call itself anything |
-| `authorizationDetails` | RFC 9396 details for the consent screen to render (FR-C15) |
-| `upstream`, `allowedUpstreams` | Home-realm discovery's answer and the client's allowed upstreams, for brokering (FR-F4, FR-F2) |
-| `extraParameters` | The request's values for the parameters named in `extraParameters`, such as an invitation token (FR-I1) |
-| `expiresAt` | When the interaction stops being answerable |
+| Field                          | What it is for                                                                                                                               |
+| ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `kind`                         | `'login'`, `'consent'` or `'logout'`: which screen to show                                                                                   |
+| `clientId`                     | Who is asking. The view carries no display name; read the client, as above                                                                   |
+| `scopes`                       | The scopes requested — what a consent screen lists                                                                                           |
+| `claims`                       | Claims the `claims` parameter asks for beyond what the scopes release; a consent screen lists these too (FR-C22)                             |
+| `prompt`                       | `login`, `consent`, `select_account` as requested (`none` never gets here)                                                                   |
+| `loginHint`                    | `login_hint`, to prefill the username                                                                                                        |
+| `acrValues`                    | `acr_values`, any `acr` the `claims` parameter names, or the client's `default_acr_values`: the authentication strength the client asked for |
+| `maxAge`                       | `max_age` in seconds, when the client capped session age                                                                                     |
+| `uiLocales`                    | `ui_locales`, in preference order, to choose the screen's language (FR-I6)                                                                   |
+| `redirectUri`                  | Where the person goes afterwards. Show its host on a consent screen: a client registered by metadata document can call itself anything       |
+| `authorizationDetails`         | RFC 9396 details for the consent screen to render (FR-C15)                                                                                   |
+| `upstream`, `allowedUpstreams` | Home-realm discovery's answer and the client's allowed upstreams, for brokering (FR-F4, FR-F2)                                               |
+| `extraParameters`              | The request's values for the parameters named in `extraParameters`, such as an invitation token (FR-I1)                                      |
+| `expiresAt`                    | When the interaction stops being answerable                                                                                                  |
 
 An unknown, expired or already-answered id makes `find` and `complete` throw an `OAuthError` with
 `status` 404.

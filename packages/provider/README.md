@@ -34,8 +34,8 @@ you install only the one you use. The provider depends on `jose` and nothing els
 ## The smallest provider
 
 ```ts
-import { createProvider } from '@oidcraft/provider'
 import { memoryAdapter } from '@oidcraft/adapter/memory'
+import { createProvider } from '@oidcraft/provider'
 
 const adapter = await memoryAdapter({
   accounts: {
@@ -265,8 +265,8 @@ Everything oidcraft keeps goes through an adapter. Pick the one that matches you
 import { memoryAdapter } from '@oidcraft/adapter/memory' // development and tests
 import { drizzleAdapter } from '@oidcraft/drizzle' // Drizzle v1
 import { kyselyAdapter } from '@oidcraft/kysely' // Kysely
-import { typeormAdapter } from '@oidcraft/typeorm' // a TypeORM DataSource
 import { redisAdapter } from '@oidcraft/redis' // any Redis client, through one command function
+import { typeormAdapter } from '@oidcraft/typeorm' // a TypeORM DataSource
 ```
 
 The SQL adapters ship their schema as migrations (`SQLITE_MIGRATIONS`, and `TYPEORM_SQLITE_MIGRATIONS`
@@ -275,8 +275,8 @@ startup, because several processes starting at once would all try. With Drizzle 
 
 ```ts
 import { Database } from 'bun:sqlite'
-import { drizzle } from 'drizzle-orm/bun-sqlite'
 import { drizzleAdapter, SQLITE_MIGRATIONS } from '@oidcraft/drizzle'
+import { drizzle } from 'drizzle-orm/bun-sqlite'
 
 const sqlite = new Database('oidcraft.sqlite')
 for (const statement of SQLITE_MIGRATIONS.flatMap(migration => migration.statements)) sqlite.run(statement) // once, in your migration step
@@ -486,8 +486,8 @@ const keys = reloadingKeyStore(async () => JSON.parse(await readSecret('oidc-key
 `externalKey` takes the public key and a function that signs. With AWS KMS:
 
 ```ts
-import { externalKey, staticKeyStore } from '@oidcraft/adapter'
 import { GetPublicKeyCommand, KMSClient, SignCommand } from '@aws-sdk/client-kms'
+import { externalKey, staticKeyStore } from '@oidcraft/adapter'
 
 const kms = new KMSClient()
 const kmsKey = async (KeyId: string, alg: string, SigningAlgorithm: 'ECDSA_SHA_256' | 'RSASSA_PKCS1_V1_5_SHA_256') => {

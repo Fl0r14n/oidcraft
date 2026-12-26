@@ -1,7 +1,11 @@
 <template>
   <UiCard :title="recovery ? 'Use a recovery code' : 'Enter your code'">
     <template #subtitle>
-      {{ recovery ? 'Type one of the recovery codes you saved when you set up your authenticator. Each works once.' : `Open your authenticator app and type the 6-digit code it shows for ${brandName}.` }}
+      {{
+        recovery
+          ? 'Type one of the recovery codes you saved when you set up your authenticator. Each works once.'
+          : `Open your authenticator app and type the 6-digit code it shows for ${brandName}.`
+      }}
     </template>
     <UiAlert v-if="error">{{ error }}</UiAlert>
     <form method="post" :action="action" class="space-y-5">
@@ -28,7 +32,9 @@
         maxlength="7"
         required />
       <UiButton type="submit" class="w-full">Continue</UiButton>
-      <p class="text-sm"><UiLink :href="switchUrl">{{ recovery ? 'Use your authenticator app instead' : 'Lost your phone? Use a recovery code' }}</UiLink></p>
+      <p class="text-sm">
+        <UiLink :href="switchUrl">{{ recovery ? 'Use your authenticator app instead' : 'Lost your phone? Use a recovery code' }}</UiLink>
+      </p>
     </form>
     <PasskeyForm v-if="passkey" v-bind="passkey" />
   </UiCard>

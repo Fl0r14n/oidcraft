@@ -1,6 +1,6 @@
 import { createOAuthForm, type OAuthFormController, type OAuthFormOptions } from '@oidcraft/client'
 import { type OAuthFormView, oauthFormView } from '@oidcraft/core'
-import { type ComputedRef, computed, type WritableComputedRef } from 'vue'
+import { computed, type ComputedRef, type WritableComputedRef } from 'vue'
 import { getActiveOAuth } from './module'
 import { storeRef } from './refs'
 

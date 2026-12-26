@@ -1,5 +1,5 @@
 /// <reference types="bun" />
-import { createSafeFetch, type ProxyTrust, proxiedClientIp, type RequestContext } from '@oidcraft/provider'
+import { createSafeFetch, proxiedClientIp, type ProxyTrust, type RequestContext } from '@oidcraft/provider'
 
 type BunServer = { requestIP(request: Request): { address: string } | null }
 

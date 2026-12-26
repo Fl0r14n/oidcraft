@@ -8,8 +8,8 @@
     <div v-if="codes" class="space-y-4 rounded-sheet border border-rule bg-sheet p-6">
       <p class="font-semibold">Save your recovery codes</p>
       <p class="text-sm leading-relaxed text-muted">
-        If you lose your phone, each of these signs you in once instead of a code. Keep them somewhere safe and away from your
-        phone. They are not shown again.
+        If you lose your phone, each of these signs you in once instead of a code. Keep them somewhere safe and away from your phone. They
+        are not shown again.
       </p>
       <ul class="grid grid-cols-2 gap-2 font-semibold tabular-nums tracking-wider">
         <li v-for="code in codes" :key="code" class="rounded-control bg-paper px-3 py-2 text-center">{{ code }}</li>
@@ -20,9 +20,14 @@
     <form v-else-if="setup" class="space-y-5 rounded-sheet border border-rule bg-sheet p-6" @submit.prevent="confirm">
       <p class="text-[0.9375rem] leading-relaxed">Scan this with your authenticator app, then type the code it shows.</p>
       <!-- The SVG comes from this server's own QR encoder, never from user input. -->
-      <div class="size-48 overflow-hidden rounded-control bg-white [&>svg]:size-full" role="img" aria-label="QR code for your authenticator app" v-html="setup.qr" />
+      <div
+        class="size-48 overflow-hidden rounded-control bg-white [&>svg]:size-full"
+        role="img"
+        aria-label="QR code for your authenticator app"
+        v-html="setup.qr" />
       <p class="text-sm text-muted">
-        Can't scan it? Enter this key instead: <span id="totp-secret" class="font-semibold tracking-wider break-all text-ink">{{ setup.secret }}</span>
+        Can't scan it? Enter this key instead:
+        <span id="totp-secret" class="font-semibold tracking-wider break-all text-ink">{{ setup.secret }}</span>
       </p>
       <UiField id="confirm-code" v-model="code" label="Code" code inputmode="numeric" autocomplete="one-time-code" maxlength="7" required />
       <div class="flex gap-3">
@@ -38,7 +43,13 @@
       </p>
       <p class="text-sm text-muted">{{ totp.recoveryCodesLeft }} of your recovery codes are unused.</p>
       <form class="space-y-4" @submit.prevent>
-        <UiField id="manage-code" v-model="code" label="A code from your app, to make changes" code inputmode="numeric" autocomplete="one-time-code" />
+        <UiField
+          id="manage-code"
+          v-model="code"
+          label="A code from your app, to make changes"
+          code
+          inputmode="numeric"
+          autocomplete="one-time-code" />
         <div class="flex flex-wrap gap-3">
           <UiButton variant="secondary" @click="regenerate">Create new recovery codes</UiButton>
           <UiButton variant="danger" @click="turnOff">Turn off</UiButton>
@@ -48,7 +59,14 @@
 
     <form v-else class="flex flex-wrap items-end gap-4 rounded-sheet border border-rule bg-sheet p-6" @submit.prevent="begin">
       <p class="w-full text-[0.9375rem]">Off. Your password alone signs you in.</p>
-      <UiField id="totp-current" v-model="current" type="password" label="Your current password" autocomplete="current-password" required class="flex-1" />
+      <UiField
+        id="totp-current"
+        v-model="current"
+        type="password"
+        label="Your current password"
+        autocomplete="current-password"
+        required
+        class="flex-1" />
       <UiButton id="totp-setup" type="submit">Set up</UiButton>
     </form>
   </UiSection>

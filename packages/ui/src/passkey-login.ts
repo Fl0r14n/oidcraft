@@ -1,7 +1,7 @@
 import {
   autofillAvailable,
-  type CreationOptionsJSON,
   createPasskey,
+  type CreationOptionsJSON,
   getPasskey,
   passkeysAvailable,
   type RequestOptionsJSON

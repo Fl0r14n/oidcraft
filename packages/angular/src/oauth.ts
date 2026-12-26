@@ -2,8 +2,8 @@ import {
   computed,
   DestroyRef,
   type EnvironmentProviders,
-  InjectionToken,
   inject,
+  InjectionToken,
   makeEnvironmentProviders,
   type Signal
 } from '@angular/core'

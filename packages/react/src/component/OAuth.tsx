@@ -28,11 +28,11 @@ import {
   type OAuthParameters,
   OAuthType,
   type ResourceOwnerParameters,
-  type UserInfo,
   useAuth,
   useIsAuthorized,
   useOAuthActions,
-  useOAuthForm
+  useOAuthForm,
+  type UserInfo
 } from '@oidcraft/react'
 import { type ReactNode, type SyntheticEvent, useState } from 'react'
 

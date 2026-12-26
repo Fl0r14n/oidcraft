@@ -18,13 +18,13 @@ in [ARCHITECTURE.md §4](/reference/architecture#_4-the-adapter-layer).
 
 ## First-party adapters
 
-| package                     | backend                                                      | single use rests on                  |
-| --------------------------- | ------------------------------------------------------------ | ------------------------------------ |
-| `@oidcraft/adapter/memory`  | a `Map` in this process                                      | the process being single-threaded    |
-| `@oidcraft/redis`           | any Redis client, through one `send(command, args)` function | `SET NX`                             |
-| `@oidcraft/drizzle`         | Drizzle v1 (`drizzle-orm@>=1.0.0-rc.5`), SQLite, Postgres, MySQL or MariaDB | `UPDATE … WHERE consumed_at IS NULL` |
-| `@oidcraft/kysely`          | Kysely, SQLite, Postgres, MySQL or MariaDB                   | `UPDATE … WHERE consumed_at IS NULL` |
-| `@oidcraft/typeorm`         | an initialized TypeORM `DataSource` with `OIDCRAFT_SQLITE_ENTITIES`, `OIDCRAFT_POSTGRES_ENTITIES` or `OIDCRAFT_MYSQL_ENTITIES` | `UPDATE … WHERE consumed_at IS NULL` |
+| package                    | backend                                                                                                                        | single use rests on                  |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------ |
+| `@oidcraft/adapter/memory` | a `Map` in this process                                                                                                        | the process being single-threaded    |
+| `@oidcraft/redis`          | any Redis client, through one `send(command, args)` function                                                                   | `SET NX`                             |
+| `@oidcraft/drizzle`        | Drizzle v1 (`drizzle-orm@>=1.0.0-rc.5`), SQLite, Postgres, MySQL or MariaDB                                                    | `UPDATE … WHERE consumed_at IS NULL` |
+| `@oidcraft/kysely`         | Kysely, SQLite, Postgres, MySQL or MariaDB                                                                                     | `UPDATE … WHERE consumed_at IS NULL` |
+| `@oidcraft/typeorm`        | an initialized TypeORM `DataSource` with `OIDCRAFT_SQLITE_ENTITIES`, `OIDCRAFT_POSTGRES_ENTITIES` or `OIDCRAFT_MYSQL_ENTITIES` | `UPDATE … WHERE consumed_at IS NULL` |
 
 How to pick:
 
@@ -146,19 +146,19 @@ KV. It cannot back a provider (FR-A3).
 Do this when you have an existing schema, or when prefix scans are not acceptable. An `Adapter` is
 an object of stores:
 
-| store        | required | holds                                                                     |
-| ------------ | -------- | ------------------------------------------------------------------------- |
-| `clients`    | yes      | registered clients                                                        |
-| `artifacts`  | yes      | codes, access and refresh tokens, device codes, PAR and CIBA requests, …  |
-| `sessions`   | yes      | the person's session at the provider                                      |
-| `grants`     | yes      | consent: what an account allowed a client                                 |
-| `accounts`   | yes      | your users, read only                                                     |
-| `keys`       | yes      | signing keys                                                              |
-| `replay`     | yes      | one-time values                                                           |
-| `identities` | no       | `(upstream, subject) → account` links, for brokering                      |
-| `credentials`| no       | passwords and second factors, for `@oidcraft/provider/accounts`           |
-| `passkeys`   | no       | WebAuthn public keys, by credential id, for `@oidcraft/provider/accounts` |
-| `realms`     | no       | a realm control plane's realms                                            |
+| store         | required | holds                                                                     |
+| ------------- | -------- | ------------------------------------------------------------------------- |
+| `clients`     | yes      | registered clients                                                        |
+| `artifacts`   | yes      | codes, access and refresh tokens, device codes, PAR and CIBA requests, …  |
+| `sessions`    | yes      | the person's session at the provider                                      |
+| `grants`      | yes      | consent: what an account allowed a client                                 |
+| `accounts`    | yes      | your users, read only                                                     |
+| `keys`        | yes      | signing keys                                                              |
+| `replay`      | yes      | one-time values                                                           |
+| `identities`  | no       | `(upstream, subject) → account` links, for brokering                      |
+| `credentials` | no       | passwords and second factors, for `@oidcraft/provider/accounts`           |
+| `passkeys`    | no       | WebAuthn public keys, by credential id, for `@oidcraft/provider/accounts` |
+| `realms`      | no       | a realm control plane's realms                                            |
 
 An entry point that needs an optional store says so in its type: `createBroker` takes a
 `BrokeringAdapter` (`identities` and `sessions.listByUpstreamSession` present), `createAccounts` a
@@ -196,17 +196,18 @@ trusts the answer rather than re-checking it.
   `listBy(key, id, kind)` returns the live ones of one kind. Both are an index, not a JSON search
   (FR-A5), and each key answers its own event:
 
-  | `key`       | Holds                                         | Removed when                                                          |
-  | ----------- | --------------------------------------------- | --------------------------------------------------------------------- |
-  | `grantId`   | one app's tokens for one person               | consent is withdrawn                                                  |
-  | `familyId`  | the tokens descending from one authorization  | a code or refresh token is replayed, or a refresh token revoked (FR-T3) |
-  | `clientId`  | one app's tokens for everyone                 | the client is deleted (FR-T7)                                         |
-  | `accountId` | one person's tokens in every app              | the account is deleted (FR-T7)                                        |
+  | `key`       | Holds                                        | Removed when                                                            |
+  | ----------- | -------------------------------------------- | ----------------------------------------------------------------------- |
+  | `grantId`   | one app's tokens for one person              | consent is withdrawn                                                    |
+  | `familyId`  | the tokens descending from one authorization | a code or refresh token is replayed, or a refresh token revoked (FR-T3) |
+  | `clientId`  | one app's tokens for everyone                | the client is deleted (FR-T7)                                           |
+  | `accountId` | one person's tokens in every app             | the account is deleted (FR-T7)                                          |
 
   A client-credentials token has no grant, nor has one from an identity assertion, so the last two reach
   what `grantId` cannot. In SQL each key is a column with an index; migration
   `0009_artifact_indexes` adds the last. `fromKv` indexes by account what it writes from this version
   on, and an older entry is still ended through its grant.
+
 - `grants.destroyByClientId(clientId)` removes the consents given to a deleted client.
 
 **`sessions`**

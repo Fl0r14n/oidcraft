@@ -3,9 +3,9 @@ import { withHashedArtifacts } from './artifacts'
 import { audit } from './audit'
 import { backchannelAuthenticationEndpoint, type CibaDecision, resolveBackchannelRequest } from './authorize/ciba'
 import {
-  type DeviceSignInContext,
   deviceAuthorizationEndpoint,
   deviceSignIn,
+  type DeviceSignInContext,
   findByUserCode,
   resolveDeviceCode,
   type UserCodeContext
@@ -15,7 +15,7 @@ import { interactions } from './authorize/interactions'
 import { pushedAuthorizationRequestEndpoint } from './authorize/par'
 import { withClientMetadata } from './clients/metadata-document'
 import { registrationEndpoint } from './clients/registration'
-import { type ProviderConfig, type ResolvedConfig, resolveConfig, routePath } from './config'
+import { type ProviderConfig, resolveConfig, type ResolvedConfig, routePath } from './config'
 import type { ClientCertificate, RequestContext } from './context'
 import { type Caller, preflight, withCors } from './cors'
 import { discoveryEndpoint } from './discovery'
@@ -27,7 +27,7 @@ import { management } from './management'
 import { introspectionEndpoint } from './resource/introspection'
 import { revocationEndpoint } from './resource/revocation'
 import { userinfoEndpoint } from './resource/userinfo'
-import { type AccessTokenVerification, type VerifyAccessTokenOptions, verifyAccessToken } from './resource/verify'
+import { type AccessTokenVerification, verifyAccessToken, type VerifyAccessTokenOptions } from './resource/verify'
 import { endSessionEndpoint } from './session/end-session'
 import type { LogoutNotification } from './session/logout'
 import { readSession } from './session/session'

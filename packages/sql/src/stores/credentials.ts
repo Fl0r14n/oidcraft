@@ -1,5 +1,5 @@
 import type { Credential, CredentialStore } from '@oidcraft/adapter'
-import { type ColumnsOf, changedColumns } from '../columns'
+import { changedColumns, type ColumnsOf } from '../columns'
 import type { Database } from '../database'
 import { json, parse } from '../encoding'
 import type { CredentialRow, Read } from '../rows'

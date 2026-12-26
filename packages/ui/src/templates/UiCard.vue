@@ -4,7 +4,7 @@
       <section class="relative overflow-hidden rounded-sheet border border-rule bg-sheet">
         <div class="guilloche absolute inset-x-0 top-0 h-28" aria-hidden="true" />
         <header class="relative flex items-center gap-3 px-7 pt-6">
-          <img v-if="brand.logo" :src="brand.logo" alt="" class="h-7 w-auto">
+          <img v-if="brand.logo" :src="brand.logo" alt="" class="h-7 w-auto" />
           <span class="text-[0.9375rem] font-semibold tracking-tight">{{ brand.name }}</span>
         </header>
         <div class="relative space-y-7 px-7 pt-12 pb-8">

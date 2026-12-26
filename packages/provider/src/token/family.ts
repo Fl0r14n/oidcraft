@@ -1,7 +1,7 @@
 import type { Artifact, Session } from '@oidcraft/adapter'
 import type { ClientSignIn, ResolvedConfig } from '../config'
 import { OAuthError } from '../errors'
-import { type RefreshTokenPayload, readArtifact, type Stored, writeArtifact } from '../payloads'
+import { readArtifact, type RefreshTokenPayload, type Stored, writeArtifact } from '../payloads'
 
 /** A refresh token's family; one issued before `family` holds `familyExpiresAt` in seconds, and lives long enough to be read (NFR-D6). */
 export const familyOf = (payload: Partial<RefreshTokenPayload> & { familyExpiresAt?: unknown }) =>

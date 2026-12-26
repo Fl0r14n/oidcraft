@@ -1,4 +1,4 @@
-import { type Grant, type GrantStore, grantExpired, MERGE_ROUNDS, mergedGrant } from '@oidcraft/adapter'
+import { type Grant, grantExpired, type GrantStore, MERGE_ROUNDS, mergedGrant } from '@oidcraft/adapter'
 import type { Database } from '../database'
 import { json, parse } from '../encoding'
 import type { GrantRow, Read } from '../rows'

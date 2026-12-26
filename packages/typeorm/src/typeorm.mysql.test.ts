@@ -1,7 +1,7 @@
 import { afterAll, describe, expect, test } from 'bun:test'
 import { generatedKeyStore } from '@oidcraft/adapter'
 import { adapterConformance } from '@oidcraft/adapter/conformance'
-import { DROP_TIMEOUT, databaseUrl, dropDatabases, emptyDatabase, MYSQL_SERVERS } from '@oidcraft/sql/testing/mysql'
+import { databaseUrl, DROP_TIMEOUT, dropDatabases, emptyDatabase, MYSQL_SERVERS } from '@oidcraft/sql/testing/mysql'
 import { DataSource } from 'typeorm'
 import { OIDCRAFT_MYSQL_ENTITIES, TYPEORM_MYSQL_MIGRATIONS, typeormAdapter } from './index'
 

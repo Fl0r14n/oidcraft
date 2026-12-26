@@ -12,7 +12,9 @@
         <span class="font-medium">{{ item.id }}</span>
         <span v-if="item.id === currentRealm" class="ml-2 text-sm text-muted">(managing)</span>
       </template>
-      <template #[`cell.issuer`]="{ item }"><span class="break-all text-muted">{{ issuerOf(item.id) }}</span></template>
+      <template #[`cell.issuer`]="{ item }"
+        ><span class="break-all text-muted">{{ issuerOf(item.id) }}</span></template
+      >
       <template #[`cell.enabled`]="{ item }">{{ item.enabled ? 'Enabled' : 'Disabled' }}</template>
       <template #actions="{ item }">
         <UiButton v-if="item.enabled && item.id !== currentRealm" variant="link" @click="currentRealm = item.id">Manage</UiButton>

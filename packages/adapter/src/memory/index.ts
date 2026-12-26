@@ -1,8 +1,8 @@
 import {
   type AccountStore,
+  fromKv,
   type FromKvOptions,
   type FullAdapter,
-  fromKv,
   generatedKeyStore,
   type KeyStore,
   type KvEntry,

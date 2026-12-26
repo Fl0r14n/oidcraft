@@ -16,7 +16,7 @@ const importsOf = (path: string, source: string) =>
 
 const cyclic = async (read: (path: string) => Promise<string>) => {
   const left = new Map(await Promise.all(files.map(async path => [path, importsOf(path, await read(path))] as const)))
-  for (let size = 0; size !== left.size; ) {
+  for (let size = 0; size !== left.size;) {
     size = left.size
     for (const [path, imports] of left) if (!imports.some(target => left.has(target))) left.delete(path)
   }

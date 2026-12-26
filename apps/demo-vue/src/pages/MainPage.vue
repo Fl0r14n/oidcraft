@@ -1,7 +1,8 @@
 <template>
   <UiCard v-if="!isAuthorized" title="Log in to continue" :check-address="false">
     <template #subtitle>
-      An application that signs you in through <strong class="font-semibold text-ink">{{ issuerPath }}</strong>.
+      An application that signs you in through <strong class="font-semibold text-ink">{{ issuerPath }}</strong
+      >.
     </template>
     <UiAlert v-if="hasError">The sign-in did not complete: {{ errorDescription ?? error ?? 'try again.' }}</UiAlert>
     <UiButton id="sign-in" class="w-full" @click="login(parameters)">Log in</UiButton>

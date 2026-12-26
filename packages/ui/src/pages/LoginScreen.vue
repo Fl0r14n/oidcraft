@@ -1,6 +1,8 @@
 <template>
   <UiCard title="Sign in">
-    <template #subtitle>to continue to <strong class="font-semibold text-ink">{{ clientName }}</strong></template>
+    <template #subtitle
+      >to continue to <strong class="font-semibold text-ink">{{ clientName }}</strong></template
+    >
     <UiAlert v-if="notice">{{ notice }}</UiAlert>
     <form method="post" :action="action" class="space-y-5">
       <UiField

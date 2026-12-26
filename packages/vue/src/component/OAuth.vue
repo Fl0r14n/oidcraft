@@ -1,25 +1,12 @@
 <template>
   <VNoSsr>
-    <VMenu
-      v-model="menu"
-      rounded
-      :close-on-content-click="false"
-      location="bottom"
-    >
+    <VMenu v-model="menu" rounded :close-on-content-click="false" location="bottom">
       <template v-slot:activator="{ props }">
-        <VBtn
-          v-bind="props"
-          :icon="isAuthorized ? mdiAccount : mdiAccountOutline"
-        />
+        <VBtn v-bind="props" :icon="isAuthorized ? mdiAccount : mdiAccountOutline" />
       </template>
       <VCard>
         <template v-if="isAuthorized">
-          <slot
-            name="userInfo"
-            :user="user"
-            :logout="signOut"
-            v-if="$slots.userInfo"
-          />
+          <slot name="userInfo" :user="user" :logout="signOut" v-if="$slots.userInfo" />
           <template v-else>
             <VList v-if="user?.name || user?.email">
               <VListItem v-bind="{ ...(user.name && { title: user.name }), ...(user.email && { subtitle: user.email }) }">
@@ -34,7 +21,7 @@
           </template>
           <VCardActions>
             <VSpacer />
-            <VBtn @click="signOut()">{{ t("$vuetify.oauth.logout") }}</VBtn>
+            <VBtn @click="signOut()">{{ t('$vuetify.oauth.logout') }}</VBtn>
           </VCardActions>
         </template>
         <template v-else>
@@ -48,7 +35,7 @@
               <VCardActions>
                 <VSpacer />
                 <VBtn @click="login(props as OAuthParameters)">
-                  {{ t("$vuetify.oauth.login") }}
+                  {{ t('$vuetify.oauth.login') }}
                 </VBtn>
               </VCardActions>
             </template>
@@ -63,8 +50,7 @@
                     :label="t('$vuetify.oauth.username')"
                     :counter="length"
                     v-model="username"
-                    :error-messages="usernameMessages"
-                  />
+                    :error-messages="usernameMessages" />
                   <VTextField
                     name="password"
                     required
@@ -76,13 +62,12 @@
                     :counter="length"
                     v-model="password"
                     :error-messages="passwordMessages"
-                    @click:append-inner="togglePasswordVisible()"
-                  />
+                    @click:append-inner="togglePasswordVisible()" />
                 </VCardText>
                 <VCardActions>
                   <VSpacer />
                   <VBtn type="submit" :disabled="!view.valid || view.submitting">
-                    {{ t("$vuetify.oauth.login") }}
+                    {{ t('$vuetify.oauth.login') }}
                   </VBtn>
                 </VCardActions>
               </VForm>

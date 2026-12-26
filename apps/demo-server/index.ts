@@ -2,7 +2,7 @@
 
 import { bunContext } from '@oidcraft/provider/runtimes/bun'
 import { ASSETS, assets } from '@oidcraft/ui'
-import { type Server, serve } from 'bun'
+import { serve, type Server } from 'bun'
 import { accountApi } from './src/account/api'
 import { adminApi } from './src/admin/api'
 import { fapiDemoRoutes } from './src/fapi/demo'

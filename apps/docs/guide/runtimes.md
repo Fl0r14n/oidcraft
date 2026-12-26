@@ -17,13 +17,13 @@ with the arguments those runtimes pass; this repository does not run them on Den
 is also where the samples on this page stop. None of it is certified, and no deployment has used it
 in production.
 
-| runtime            | entry              | HTTP bridge     | client IP from                                  | client certificate                     | password hasher      |
-| ------------------ | ------------------ | --------------- | ----------------------------------------------- | -------------------------------------- | -------------------- |
-| Bun                | `runtimes/bun`     | none            | `server.requestIP(request)`                     | never; use `runtimes/node` on `node:https` (G-8) | `bunPasswordHasher`  |
-| Node               | `runtimes/node`    | `toNodeHandler` | the socket, or a proxy header if you opt in       | from the TLS socket, marked verified or not | `nodePasswordHasher` |
-| Fastify            | `runtimes/fastify` | `toFastifyPlugin`, on the Node bridge | as Node                     | as Node                                | as Node              |
-| Deno               | `runtimes/deno`    | none            | the handler's `info.remoteAddr`                 | not supplied                           | none shipped         |
-| Cloudflare Workers | `runtimes/workerd` | none            | the `CF-Connecting-IP` header                   | from `request.cf`, if the edge verified it | none shipped     |
+| runtime            | entry              | HTTP bridge                           | client IP from                              | client certificate                               | password hasher      |
+| ------------------ | ------------------ | ------------------------------------- | ------------------------------------------- | ------------------------------------------------ | -------------------- |
+| Bun                | `runtimes/bun`     | none                                  | `server.requestIP(request)`                 | never; use `runtimes/node` on `node:https` (G-8) | `bunPasswordHasher`  |
+| Node               | `runtimes/node`    | `toNodeHandler`                       | the socket, or a proxy header if you opt in | from the TLS socket, marked verified or not      | `nodePasswordHasher` |
+| Fastify            | `runtimes/fastify` | `toFastifyPlugin`, on the Node bridge | as Node                                     | as Node                                          | as Node              |
+| Deno               | `runtimes/deno`    | none                                  | the handler's `info.remoteAddr`             | not supplied                                     | none shipped         |
+| Cloudflare Workers | `runtimes/workerd` | none                                  | the `CF-Connecting-IP` header               | from `request.cf`, if the edge verified it       | none shipped         |
 
 ## The issuer is configuration
 
@@ -118,7 +118,7 @@ clientCertificateSans: true }`. What each use needs:
 - `self_signed_tls_client_auth` and certificate-bound tokens (FR-C13) do not. They match the
   thumbprint, and the handshake already proved the client holds that certificate's key. To accept
   self-signed certificates the listener must not reject them: `requestCert: true,
-  rejectUnauthorized: false`. That is safe only because `tls_client_auth` checks `verified` itself.
+rejectUnauthorized: false`. That is safe only because `tls_client_auth` checks `verified` itself.
 
 A certificate forwarded by a TLS-terminating proxy in a header is not read by any entry; behind one,
 build the context yourself.
@@ -205,12 +205,12 @@ that: https only, every resolved address public under RFC 6890 (cloud metadata a
 included), no redirect followed, a deadline and a cap on the body, refusing with
 `UnsafeFetchError`.
 
-| Entry      | Checks the name's addresses | Connects to the address it checked |
-| ---------- | --------------------------- | ---------------------------------- |
-| `node`     | yes                         | yes                                |
-| `bun`      | yes                         | no: `fetch` resolves again         |
-| `deno`     | yes                         | no: `fetch` resolves again         |
-| `workerd`  | no: a Worker cannot resolve | no                                 |
+| Entry     | Checks the name's addresses | Connects to the address it checked |
+| --------- | --------------------------- | ---------------------------------- |
+| `node`    | yes                         | yes                                |
+| `bun`     | yes                         | no: `fetch` resolves again         |
+| `deno`    | yes                         | no: `fetch` resolves again         |
+| `workerd` | no: a Worker cannot resolve | no                                 |
 
 Where it does not connect to the checked address, a name that rebinds between the check and the
 connection is not caught. `createSafeFetch({ resolve, send })` from the root builds one for any other

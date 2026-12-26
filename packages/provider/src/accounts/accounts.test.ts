@@ -238,12 +238,12 @@ describe('passwords', () => {
   test('a write landing while a password is set is kept', async () => {
     const adapter = await memoryAdapter()
     const suspended = { expiresAt: Date.now() + 3_600_000 }
-    let during: (() => Promise<unknown>) | undefined
+    let during = async (): Promise<unknown> => undefined
     const accounts = createAccounts({
       adapter,
       hasher: {
         async hash(password) {
-          await during?.()
+          await during()
           return `h:${password}`
         },
         async verify(password, hash) {

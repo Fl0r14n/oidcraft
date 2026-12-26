@@ -1,6 +1,6 @@
 import { randomString } from '@oidcraft/core'
 import { type createPasskeys, displayNameOf, nameProblem, type PasskeyNameProblem, type RegistrationResponseJSON } from './passkeys'
-import { RECOVERY_TOMBSTONE, type Recovery } from './recovery'
+import { type Recovery, RECOVERY_TOMBSTONE } from './recovery'
 import { digest, invalid, normalizeUsername, passwordSetter, type Shared, type SignInContext } from './shared'
 import type { Throttle } from './throttle'
 

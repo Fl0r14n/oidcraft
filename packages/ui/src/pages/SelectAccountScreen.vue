@@ -1,6 +1,8 @@
 <template>
   <UiCard title="Choose an account">
-    <template #subtitle>to continue to <strong class="font-semibold text-ink">{{ clientName }}</strong></template>
+    <template #subtitle
+      >to continue to <strong class="font-semibold text-ink">{{ clientName }}</strong></template
+    >
     <form method="post" :action="action">
       <ul class="divide-y divide-rule overflow-hidden rounded-control border border-rule">
         <li v-for="account in accounts" :key="account.accountId">

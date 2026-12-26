@@ -1,7 +1,9 @@
 <template>
   <UiCard :title="title">
     <template #subtitle>{{ text }}</template>
-    <UiAlert v-if="error"><span id="error">{{ error }}</span></UiAlert>
+    <UiAlert v-if="error"
+      ><span id="error">{{ error }}</span></UiAlert
+    >
   </UiCard>
 </template>
 

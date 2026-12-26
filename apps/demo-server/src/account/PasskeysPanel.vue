@@ -1,14 +1,13 @@
 <template>
   <UiSection title="Passkeys">
     <template #description>
-      Sign in with your fingerprint, face or screen lock instead of a password. With an authenticator app set up, a passkey also
-      works as the step after your password.
+      Sign in with your fingerprint, face or screen lock instead of a password. With an authenticator app set up, a passkey also works as
+      the step after your password.
     </template>
     <UiAlert v-if="error">{{ error }}</UiAlert>
     <UiButton v-if="stale" variant="secondary" @click="signInAgain">Sign in again</UiButton>
     <p v-if="passwordless && passkeys.length === 1" class="rounded-sheet border border-rule bg-sheet p-5 text-[0.9375rem]">
-      This is your only passkey, and your account has no password. Add one on another device, so losing this one does not lock
-      you out.
+      This is your only passkey, and your account has no password. Add one on another device, so losing this one does not lock you out.
     </p>
 
     <ul v-if="passkeys.length" class="divide-y divide-rule rounded-sheet border border-rule bg-sheet">
@@ -43,7 +42,13 @@
         }}
       </p>
       <template v-if="!passwordless">
-        <UiField id="passkey-current" v-model="current" type="password" label="Your current password" autocomplete="current-password" required />
+        <UiField
+          id="passkey-current"
+          v-model="current"
+          type="password"
+          label="Your current password"
+          autocomplete="current-password"
+          required />
         <UiField
           v-if="twoStep"
           id="passkey-code"
@@ -62,7 +67,7 @@
 
 <script setup lang="ts">
 import { UiAlert, UiButton, UiField, UiSection } from '@oidcraft/ui/components'
-import { type CreationOptionsJSON, createPasskey, getPasskey, passkeysAvailable, type RequestOptionsJSON } from '@oidcraft/ui/passkeys'
+import { createPasskey, type CreationOptionsJSON, getPasskey, passkeysAvailable, type RequestOptionsJSON } from '@oidcraft/ui/passkeys'
 import { shallowRef } from 'vue'
 import { ApiError, failureMessage, useApi } from '../shared/api'
 import { useSignIn } from '../shared/session'

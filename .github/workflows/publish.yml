@@ -5,7 +5,7 @@ name: publish
 # A package depending on @oidcraft/core, @oidcraft/client or @oidcraft/adapter needs the version it names published first.
 on:
   release:
-    types: [ published ]
+    types: [published]
   workflow_dispatch:
     inputs:
       tag:
@@ -55,7 +55,7 @@ jobs:
           fi
           echo "dir=$dir" >> "$GITHUB_OUTPUT"
       - run: bun install --frozen-lockfile
-      - run: bunx biome ci .
+      - run: bun fmt --check
       - run: bun run build
       - run: bun run typecheck
       - run: bun test --parallel

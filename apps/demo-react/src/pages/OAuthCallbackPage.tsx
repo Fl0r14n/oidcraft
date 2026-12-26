@@ -17,7 +17,9 @@ export const OAuthCallbackPage = () => {
 
   useEffect(() => {
     const returnUrl = searchParams.get('returnUrl')
-    void oauthCallback(globalThis.location?.href).finally(() => navigate(returnUrl || '/', { replace: true }))
+    void oauthCallback(globalThis.location?.href).finally(() => {
+      void navigate(returnUrl || '/', { replace: true })
+    })
   }, [oauthCallback, navigate, searchParams])
 
   return (

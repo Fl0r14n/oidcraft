@@ -8,9 +8,9 @@ import {
   FLAG_USER_PRESENT,
   FLAG_USER_VERIFIED,
   importPublicKey,
-  PASSKEY_ALGORITHMS,
   parseAuthenticatorData,
   parseClientData,
+  PASSKEY_ALGORITHMS,
   sha256,
   supportedAlgorithm,
   verifyAssertion

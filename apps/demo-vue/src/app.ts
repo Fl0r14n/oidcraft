@@ -1,6 +1,6 @@
 import { createPinia } from 'pinia'
 import { type AppContext, type Component, createApp as createVueApp, getCurrentInstance } from 'vue'
-import { createRouter, createWebHistory, type RouteRecordRaw, type Router, routerKey } from 'vue-router'
+import { createRouter, createWebHistory, type Router, type RouteRecordRaw, routerKey } from 'vue-router'
 
 declare module 'vue' {
   interface App {

@@ -9,9 +9,9 @@ import type {
   ResourceOwnerParameters
 } from '@oidcraft/core'
 import {
+  assertSecure,
   type AuthorizationHandoff,
   type AuthorizationResult,
-  assertSecure,
   beginAuthorization,
   completeAuthorization,
   isDpopToken,

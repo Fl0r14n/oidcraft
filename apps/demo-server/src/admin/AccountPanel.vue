@@ -16,7 +16,9 @@
           <li v-for="session in sessions" :key="session.id" class="flex items-start gap-3 px-4 py-3 text-sm">
             <div class="space-y-0.5">
               <p class="font-medium">Signed in {{ new Date(session.authTime).toLocaleString() }}</p>
-              <p class="text-muted">{{ method(session) }}<template v-if="session.acr">, level {{ session.acr }}</template></p>
+              <p class="text-muted">
+                {{ method(session) }}<template v-if="session.acr">, level {{ session.acr }}</template>
+              </p>
             </div>
             <UiButton variant="link" class="ml-auto" @click="endSession(session.id)">Sign out</UiButton>
           </li>
@@ -54,8 +56,8 @@
           <li v-if="passkeys.length === 0" class="px-4 py-6 text-center text-sm text-muted">No passkeys.</li>
         </ul>
         <p class="text-sm text-muted">
-          Remove a passkey on a lost or stolen device. Sessions it opened stay until you sign them out above. Someone who lost every
-          way in gets a recovery link: it adds a new passkey or sets a password, and ends every session.
+          Remove a passkey on a lost or stolen device. Sessions it opened stay until you sign them out above. Someone who lost every way in
+          gets a recovery link: it adds a new passkey or sets a password, and ends every session.
         </p>
         <div class="flex flex-wrap items-center gap-3">
           <UiButton variant="secondary" @click="sendRecoveryLink">Send a recovery link</UiButton>

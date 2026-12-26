@@ -2,7 +2,7 @@
 import { Database } from 'bun:sqlite'
 import { mkdirSync } from 'node:fs'
 import { dirname } from 'node:path'
-import { type FullAdapter, fromKv, generatedKeyStore, type KeyStore, type KvStore } from '@oidcraft/adapter'
+import { fromKv, type FullAdapter, generatedKeyStore, type KeyStore, type KvStore } from '@oidcraft/adapter'
 import { memoryKv } from '@oidcraft/adapter/memory'
 import { drizzleAdapter, POSTGRES_MIGRATIONS, postgresTables, SQLITE_MIGRATIONS } from '@oidcraft/drizzle'
 import { normalizeUsername } from '@oidcraft/provider/accounts'

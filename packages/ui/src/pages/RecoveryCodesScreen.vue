@@ -1,8 +1,8 @@
 <template>
   <UiCard title="Save your recovery codes">
     <template #subtitle>
-      Your account has no password. If you lose your passkey, each of these lets you add a new one, once. Keep them somewhere safe:
-      they are not shown again.
+      Your account has no password. If you lose your passkey, each of these lets you add a new one, once. Keep them somewhere safe: they are
+      not shown again.
     </template>
     <ul class="grid grid-cols-2 gap-2 font-semibold tabular-nums tracking-wider">
       <li v-for="code in codes" :key="code" class="rounded-control bg-paper px-3 py-2 text-center">{{ code }}</li>

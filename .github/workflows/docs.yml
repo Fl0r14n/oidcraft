@@ -4,7 +4,7 @@ name: docs
 # the requirement index is read from the source tree at build time and goes stale otherwise.
 on:
   push:
-    branches: [ main ]
+    branches: [main]
   workflow_dispatch:
 
 permissions:

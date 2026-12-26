@@ -1,5 +1,5 @@
 import type { Session, SessionStore } from '@oidcraft/adapter'
-import { type ColumnsOf, changedColumns } from '../columns'
+import { changedColumns, type ColumnsOf } from '../columns'
 import { type Database, live } from '../database'
 import { json, parse } from '../encoding'
 import type { Read, SessionRow } from '../rows'

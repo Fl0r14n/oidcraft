@@ -1,8 +1,20 @@
 <template>
   <UiCard title="Sign in with email">
-    <template #subtitle>Type your email address. We send it a link that signs you in to <strong class="font-semibold text-ink">{{ clientName }}</strong>.</template>
+    <template #subtitle
+      >Type your email address. We send it a link that signs you in to <strong class="font-semibold text-ink">{{ clientName }}</strong
+      >.</template
+    >
     <form method="post" :action="action" class="space-y-5">
-      <UiField id="e" name="email" type="email" label="Email address" autocomplete="email" required :maxlength="maxLength" :value="address" :error="error" />
+      <UiField
+        id="e"
+        name="email"
+        type="email"
+        label="Email address"
+        autocomplete="email"
+        required
+        :maxlength="maxLength"
+        :value="address"
+        :error="error" />
       <UiButton type="submit" class="w-full">Email me a link</UiButton>
       <p class="text-sm"><UiLink :href="loginUrl">Back to sign in</UiLink></p>
     </form>

@@ -1,11 +1,5 @@
 // Types and pure rules only (ARCHITECTURE.md §8.1): the runtime stays in the root, or `instanceof OAuthError` breaks.
-export {
-  DEFAULT_MAX_LENGTH,
-  type OAuthFieldError,
-  type OAuthFieldErrors,
-  oauthFieldError,
-  oauthFieldErrors
-} from '@oidcraft/core'
+export { DEFAULT_MAX_LENGTH, type OAuthFieldError, type OAuthFieldErrors, oauthFieldError, oauthFieldErrors } from '@oidcraft/core'
 
 import type { EpochMillis } from '@oidcraft/provider'
 

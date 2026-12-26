@@ -7,7 +7,9 @@
 
   <UiShell v-else title="oidcraft admin" :subtitle="managing">
     <template #actions>
-      <span class="text-sm text-muted">Signed in as <strong class="font-semibold text-ink">{{ user?.name || user?.sub }}</strong></span>
+      <span class="text-sm text-muted"
+        >Signed in as <strong class="font-semibold text-ink">{{ user?.name || user?.sub }}</strong></span
+      >
       <UiButton id="sign-out" variant="secondary" @click="signOut">Sign out</UiButton>
     </template>
     <UiAlert v-if="error">{{ error }}</UiAlert>
@@ -32,8 +34,8 @@ import { useOAuth, useOAuthUser } from '@oidcraft/vue'
 import { computed, onMounted, shallowRef } from 'vue'
 import { failedSignIn, useSignIn } from '../shared/session'
 import AccountPanel from './AccountPanel.vue'
-import ClientsPanel from './ClientsPanel.vue'
 import { currentRealm, failureMessage, useAdminApi } from './client'
+import ClientsPanel from './ClientsPanel.vue'
 import KeysPanel from './KeysPanel.vue'
 import RealmsPanel from './RealmsPanel.vue'
 import UpstreamsPanel from './UpstreamsPanel.vue'

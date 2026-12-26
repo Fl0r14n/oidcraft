@@ -2,9 +2,19 @@
   <UiSection title="Clients">
     <template #description>Applications allowed to sign people in through this server.</template>
     <UiAlert v-if="error">{{ error }}</UiAlert>
-    <UiDataTable :items="clients" :columns="columns" item-key="clientId" searchable search-label="Search clients" empty="No clients are registered.">
-      <template #[`cell.clientId`]="{ item }"><span class="font-medium">{{ item.clientId }}</span></template>
-      <template #[`cell.redirectUris`]="{ item }"><span class="break-all text-muted">{{ item.redirectUris.join(', ') || '—' }}</span></template>
+    <UiDataTable
+      :items="clients"
+      :columns="columns"
+      item-key="clientId"
+      searchable
+      search-label="Search clients"
+      empty="No clients are registered.">
+      <template #[`cell.clientId`]="{ item }"
+        ><span class="font-medium">{{ item.clientId }}</span></template
+      >
+      <template #[`cell.redirectUris`]="{ item }"
+        ><span class="break-all text-muted">{{ item.redirectUris.join(', ') || '—' }}</span></template
+      >
       <template #actions="{ item }">
         <UiButton v-if="!PROTECTED.includes(item.clientId)" variant="link" @click="askToDelete(item)">Delete</UiButton>
       </template>

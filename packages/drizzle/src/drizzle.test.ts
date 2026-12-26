@@ -7,7 +7,7 @@ import { adapterConformance } from '@oidcraft/adapter/conformance'
 import { SQLITE_MIGRATIONS } from '@oidcraft/sql/sqlite'
 import { sql } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/bun-sqlite'
-import { type DrizzleDatabase, drizzleAdapter } from './index'
+import { drizzleAdapter, type DrizzleDatabase } from './index'
 
 const accounts = {
   async find(accountId: string) {

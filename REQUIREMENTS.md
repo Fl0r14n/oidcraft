@@ -750,8 +750,10 @@ another's, and it is the token and not the setting that decides whether a reques
 A session that began plain moves to a key at a refresh where the provider binds it, and stays plain
 where it does not; a bound one never turns plain, and one whose key is gone ends with
 `login_required`. A proof refused for its nonce, or for the browser's clock where the answer's `Date`
-can be read, is made again and the request repeated, and the session stands. A script running in the
-page can still have the key sign: this stops a token being taken away, not used in place.
+can be read, is made again and the request repeated. No refused proof ends the session, whatever it was
+refused for, since it says nothing of the token; nor does a key store that fails, as opposed to one without
+the key. A script running in the page can still have the key sign: this stops a token being taken away, not
+used in place.
 
 **FR-L10** — An API that verifies an access token itself, by the provider's keys or by introspection,
 checks who holds it with `@oidcraft/core`: `checkTokenBinding` takes the request as plain values and the

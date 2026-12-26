@@ -29,7 +29,7 @@ The access token goes only to this page's origin, the provider's, and the origin
 A call to anywhere else, through the authorized `fetch` or the axios interceptors, carries no token,
 and its 401 leaves the session alone. A 401 from where the token did go ends the session, and of its
 body only `error` and `error_description` become the token state. An HTTP client of your own reports
-a 401 through `onUnauthorized(url, body)`, which applies the same rule; the axios interceptors do.
+a 401 through `onUnauthorized(url, body, headers)`, which applies the same rule; the axios interceptors do.
 
 ## Tokens bound to this browser (DPoP)
 
@@ -57,8 +57,9 @@ Turning it on signs nobody out when done in this order:
 4. Later, register the client with `dpopBoundAccessTokens`, so the provider refuses it a plain token.
 
 `oauth.fetch` and the axios clients do the rest. An HTTP client of your own takes its headers from
-`authHeaders(url, method)`, anew for every request, and on a 401 asks `needsNewProof(url, { status, headers, body })`
-first: when it answers `true`, send the request again instead of calling `onUnauthorized`. `accessToken` alone is no
+`authHeaders(url, method)`, anew for every request, and on a 401 asks `needsNewProof(url, { status, headers, body, proof })`
+first, `proof` being the `DPoP` header the request went with: when it answers `true`, send the request again
+instead of calling `onUnauthorized`. `accessToken` alone is no
 longer enough to call an API.
 
 The key belongs to one sign-in. Sites sharing an origin under different `storageKey`s each have their own,

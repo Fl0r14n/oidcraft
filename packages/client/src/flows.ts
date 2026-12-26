@@ -117,7 +117,7 @@ export const createFlows = (
     if (!exchangesCode && (config() as OpenIdConfig).dpop) {
       throw new DpopUnavailableError(`response_type ${parameters.responseType} returns its token without a token request to prove a key at`)
     }
-    const signer = exchangesCode ? await dpop.newSigner() : undefined
+    const signer = exchangesCode ? await dpop.signerFor() : undefined
     const { url, handoff } = await beginAuthorization(dpop.withSigner(signer), parameters, { functions })
     saveHandoff(handoff)
     // a dead session's error is not carried into the new attempt; a live session stays until the callback replaces it
@@ -128,24 +128,22 @@ export const createFlows = (
     return url
   }
 
-  /** FR-L9: a grant answered here is held to `dpop: true` as a callback's is by the core. */
-  const granted = (answer: OAuthToken | undefined, signer: DpopSigner | undefined): OAuthToken => {
+  /** FR-L9: a token answered without a callback is held to `dpop: true` as a callback's is by the core. */
+  const acceptToken = (answer: OAuthToken | undefined, signer: DpopSigner | undefined) => {
     if (!answer) return {}
-    if (answer.access_token && (config() as OpenIdConfig).dpop && !isDpopToken(answer)) {
-      return UNBOUND
-    }
-    return dpop.bindToken(answer, signer)
+    const { dpop: required } = (config() ?? {}) as Partial<OpenIdConfig>
+    return required && answer.access_token && !isDpopToken(answer) ? UNBOUND : dpop.bindToken(answer, signer)
   }
 
   const login = async (parameters?: OAuthParameters, { redirect = true }: RedirectOptions = {}) => {
     await autoconfigOauth()
     if (parameters && (parameters as ResourceOwnerParameters).password) {
-      const signer = await dpop.newSigner()
+      const signer = await dpop.signerFor()
       const answer = await functions.resourceOwnerLogin(
         parameters as ResourceOwnerParameters,
         dpop.withSigner(signer) as ResourceOwnerConfig
       )
-      setToken(granted(answer, signer))
+      setToken(acceptToken(answer, signer))
     } else if (
       parameters &&
       (parameters as AuthorizationCodeParameters).redirectUri &&
@@ -153,15 +151,15 @@ export const createFlows = (
     ) {
       return await toAuthorizationUrl(parameters as AuthorizationCodeParameters, redirect)
     } else {
-      const signer = await dpop.newSigner()
-      setToken(granted(await functions.clientCredentialLogin(dpop.withSigner(signer) as ClientCredentialConfig), signer))
+      const signer = await dpop.signerFor()
+      setToken(acceptToken(await functions.clientCredentialLogin(dpop.withSigner(signer) as ClientCredentialConfig), signer))
     }
   }
 
   const endSession = () => {
     const { dpop_jkt } = token()
     setToken({})
-    void dpop.forget(dpop_jkt)
+    void dpop.destroyKey(dpop_jkt)
   }
 
   const logout = async (logoutRedirectUri?: string, logoutState?: string, { redirect = true }: RedirectOptions = {}) => {
@@ -206,7 +204,7 @@ export const createFlows = (
       // an implicit callback after a reload still needs the discovered `jwks_uri` to verify its ID token
       await autoconfigOauth()
       const handoff = takeHandoff(parameters.state)
-      const signer = handoff?.dpop_jkt ? await dpop.signerFor(handoff.dpop_jkt) : undefined
+      const signer = handoff?.dpop_jkt ? await dpop.findSigner(handoff.dpop_jkt) : undefined
       const result = await completeAuthorization(dpop.withSigner(signer), source as never, handoff, {
         functions,
         verifyIdToken: jwt

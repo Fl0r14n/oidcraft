@@ -10,8 +10,9 @@ import {
   type OAuthToken,
   type OpenIdConfig
 } from '@oidcraft/core'
+import { decodeJwt } from 'jose'
 import type { ConfigContext } from './config'
-import { createDpopKey, destroyDpopKey, findDpopKey, listDpopKeys } from './dpop-keys'
+import { dpopKeys } from './dpop-keys'
 import { readSlot } from './storage'
 
 /** An unfinished sign-in is given up after ten minutes; its key is kept twice that, so no exchange in flight loses it. */
@@ -22,7 +23,7 @@ const CLOCK_TOLERANCE = 2_000
 
 const REFUSED_PROOF = /\berror="?(use_dpop_nonce|invalid_dpop_proof)\b/
 
-/** `dpop: true` where it cannot be had: a provider that publishes none, a flow without a token request, a page without IndexedDB. */
+/** `dpop: true` where it cannot be had: a provider that wants another algorithm, a flow without a token request, a page without IndexedDB. */
 export class DpopUnavailableError extends Error {
   constructor(reason: string, options?: ErrorOptions) {
     super(`dpop is required and unavailable: ${reason}`, options)
@@ -42,11 +43,28 @@ export const UNBOUND: OAuthToken = {
   error_description: 'the token endpoint answered with a token not bound by DPoP'
 }
 
-const absolute = (url: string | undefined) => new URL(url ?? '', globalThis.location?.href)
+/** Resolved as `fetch` will: against the document's base, which a `<base>` moves off the page's own address. */
+const absolute = (url: string | undefined) => new URL(url ?? '', globalThis.document?.baseURI ?? globalThis.location?.href)
 
-const headerOf = (answer: DpopAnswer, name: string) => {
+const headerOf = (answer: Pick<DpopAnswer, 'headers'>, name: string) => {
   const value = answer.headers.get(name)
   return typeof value === 'string' ? value : undefined
+}
+
+const claimsOf = (proof: string) => {
+  try {
+    return decodeJwt(proof)
+  } catch {
+    return {}
+  }
+}
+
+/** What an answer refused a DPoP proof for; `undefined` when it refused something else, or nothing. */
+export const proofRefusalOf = (answer: { headers?: DpopAnswer['headers'] | undefined; body?: unknown }) => {
+  const challenge = answer.headers && headerOf({ headers: answer.headers }, 'www-authenticate')
+  const named = challenge && REFUSED_PROOF.exec(challenge)?.[1]
+  const error = named || (answer.body as { error?: unknown } | undefined)?.error
+  return error === 'use_dpop_nonce' || error === 'invalid_dpop_proof' ? error : undefined
 }
 
 export const createDpop = ({ config, storageKey }: Pick<ConfigContext, 'config' | 'storageKey'>) => {
@@ -55,88 +73,87 @@ export const createDpop = ({ config, storageKey }: Pick<ConfigContext, 'config' 
   let clockOffset = 0
   const signers = new Map<string, DpopSigner>()
 
+  // Judged by what the refused proof said, never by what changed since: another request may have learnt the same thing first.
   const needsNewProof = (url: string | undefined, answer: DpopAnswer) => {
     const { origin } = absolute(url)
-    const nonce = headerOf(answer, 'dpop-nonce')
-    const renewed = !!nonce && nonces.get(origin) !== nonce
-    if (nonce) nonces.set(origin, nonce)
-    if (answer.status !== 400 && answer.status !== 401) return false
+    const issued = headerOf(answer, 'dpop-nonce')
+    if (issued) nonces.set(origin, issued)
+    if (!answer.proof || (answer.status !== 400 && answer.status !== 401)) return false
 
-    const challenge = headerOf(answer, 'www-authenticate')
-    const error = challenge ? REFUSED_PROOF.exec(challenge)?.[1] : (answer.body as { error?: unknown } | undefined)?.error
-    if (error === 'use_dpop_nonce') return renewed
-    if (error !== 'invalid_dpop_proof') return false
+    const refusal = proofRefusalOf(answer)
+    const { nonce, iat } = claimsOf(answer.proof)
+    if (refusal === 'use_dpop_nonce') return nonces.has(origin) && nonces.get(origin) !== nonce
     const date = Date.parse(headerOf(answer, 'date') ?? '')
-    if (Number.isNaN(date)) return false
-    const offset = date - Date.now()
-    if (Math.abs(offset - clockOffset) < CLOCK_TOLERANCE) return false
-    clockOffset = offset
+    if (refusal !== 'invalid_dpop_proof' || iat === undefined || Number.isNaN(date)) return false
+    if (Math.abs(iat * 1000 - date) < CLOCK_TOLERANCE) return false
+    clockOffset = date - Date.now()
     return true
   }
 
-  const signerOf = (jkt: string, keys: DpopKeys): DpopSigner => ({
-    jkt,
-    proof: ({ method, url, accessToken }) => {
-      const target = absolute(url)
-      return createDpopProof(
-        keys,
-        { method: method.toUpperCase(), url: target.href, accessToken },
-        { nonce: nonces.get(target.origin), now: Date.now() + clockOffset }
-      )
-    },
-    needsNewProof
-  })
-
-  /** The signer for a key this browser holds; `undefined` when it no longer does. */
-  const signerFor = async (jkt: string) => {
-    const known = signers.get(jkt)
-    if (known) return known
-    const keys = await findDpopKey(jkt).catch(() => undefined)
-    if (!keys) return undefined
-    const signer = signerOf(jkt, keys)
+  const createSigner = (jkt: string, keys: DpopKeys) => {
+    const signer: DpopSigner = {
+      jkt,
+      proof: ({ method, url, accessToken }) => {
+        const target = absolute(url)
+        return createDpopProof(
+          keys,
+          { method: method.toUpperCase(), url: target.href, accessToken },
+          { nonce: nonces.get(target.origin), now: Date.now() + clockOffset }
+        )
+      },
+      needsNewProof
+    }
     signers.set(jkt, signer)
     return signer
+  }
+
+  /** The signer for a key this browser holds, `undefined` when it no longer does; rejects when that could not be read. */
+  const findSigner = async (jkt: string) => {
+    const known = signers.get(jkt)
+    if (known) return known
+    const record = await dpopKeys.find(jkt)
+    return record && createSigner(jkt, record.keys)
+  }
+
+  const destroyKey = async (jkt: string | undefined) => {
+    if (!jkt) return
+    signers.delete(jkt)
+    await dpopKeys.destroy(jkt).catch(() => undefined)
   }
 
   // FR-L9: one origin may hold several sessions, each under its own storage key, so only this one's leftovers are swept.
   const sweep = async (current: string | undefined) => {
     const slot = storageKey()
     const kept = [current, (readSlot(slot) as OAuthToken | undefined)?.dpop_jkt]
-    for (const { jkt, createdAt } of await listDpopKeys(slot)) {
-      if (!kept.includes(jkt) && createdAt + ORPHANED_AFTER < Date.now()) await forget(jkt)
+    for (const { jkt, createdAt } of await dpopKeys.listByStorageKey(slot)) {
+      if (!kept.includes(jkt) && createdAt + ORPHANED_AFTER < Date.now()) await destroyKey(jkt)
     }
   }
 
-  const forget = async (jkt: string | undefined) => {
-    if (!jkt) return
-    signers.delete(jkt)
-    await destroyDpopKey(jkt).catch(() => undefined)
-  }
-
-  const createSigner = async () => {
+  const issueSigner = async () => {
+    const slot = storageKey()
     const keys = await generateDpopKeys()
     const jkt = await dpopThumbprint(keys)
-    await createDpopKey({ jkt, storageKey: storageKey(), createdAt: Date.now(), keys })
-    const signer = signerOf(jkt, keys)
-    signers.set(jkt, signer)
-    return signer
+    await dpopKeys.upsert({ jkt, storageKey: slot, createdAt: Date.now(), keys })
+    return createSigner(jkt, keys)
   }
 
   const options = () => (config() ?? {}) as Partial<OpenIdConfig>
   const published = () => options().dpopSigningAlgs?.includes(DPOP_ALG) ?? false
 
-  /** A new key for a sign-in or, with `session`, for a live one to move to; `undefined` when its tokens stay plain. */
-  const newSigner = async (session?: OAuthToken) => {
+  /** A signer with a new key, for a sign-in or, with `session`, for a live one to move to; `undefined` when its tokens stay plain. */
+  const signerFor = async (session?: OAuthToken) => {
     const { dpop, dpopSigningAlgs } = options()
     if (dpop === false || (dpop === undefined && !published())) return undefined
     // A session already here is not ended for want of DPoP; the next sign-in is what `true` refuses.
     const required = dpop === true && !session
-    if (dpopSigningAlgs && !published()) {
+    // As with `pkce: true`, a provider may do what its discovery leaves out; one that names other algorithms has answered.
+    if (dpopSigningAlgs?.length && !published()) {
       if (!required) return undefined
-      throw new DpopUnavailableError(`the provider does not publish ${DPOP_ALG} in dpop_signing_alg_values_supported`)
+      throw new DpopUnavailableError(`the provider accepts proofs signed with ${dpopSigningAlgs.join(', ')}, not ${DPOP_ALG}`)
     }
     try {
-      const signer = await createSigner()
+      const signer = await issueSigner()
       void sweep(session?.dpop_jkt).catch(() => undefined)
       return signer
     } catch (cause) {
@@ -146,7 +163,7 @@ export const createDpop = ({ config, storageKey }: Pick<ConfigContext, 'config' 
   }
 
   /** The token as it is stored: naming its key when it is bound to one, and never when it is not. */
-  const bindToken = (token: OAuthToken, signer: DpopSigner | undefined): OAuthToken => {
+  const bindToken = (token: OAuthToken, signer: DpopSigner | undefined) => {
     const { dpop_jkt: _, ...plain } = token
     return signer && isDpopToken(token) ? { ...plain, dpop_jkt: signer.jkt } : plain
   }
@@ -154,7 +171,7 @@ export const createDpop = ({ config, storageKey }: Pick<ConfigContext, 'config' 
   /** The call's configuration, with the signer the core proves possession through. */
   const withSigner = (signer: DpopSigner | undefined) => (signer ? { ...options(), dpopSigner: signer } : config())
 
-  return { signerFor, newSigner, bindToken, withSigner, needsNewProof, forget }
+  return { findSigner, signerFor, bindToken, withSigner, needsNewProof, destroyKey }
 }
 
 export type DpopContext = ReturnType<typeof createDpop>

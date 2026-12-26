@@ -59,7 +59,8 @@ const signedPost = async (
       return undefined
     }
     const { response, body } = answer
-    if (!signer.needsNewProof(url, { status: response.status, headers: response.headers, body }) || attempt === DPOP_RETRIES) return body
+    if (!signer.needsNewProof(url, { status: response.status, headers: response.headers, body, proof }) || attempt === DPOP_RETRIES)
+      return body
   }
 }
 

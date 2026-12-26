@@ -1,6 +1,7 @@
 import { afterAll, describe, expect, test } from 'bun:test'
 import { X509Certificate } from 'node:crypto'
 import { createServer } from 'node:http'
+import { connect } from 'node:net'
 import { memoryAdapter } from '@oidcraft/adapter/memory'
 import { certificateThumbprint } from '../../binding/mtls'
 import { createProvider } from '../../provider'
@@ -52,6 +53,21 @@ describe('node bridge', () => {
     const response = await fetch(`${base}/jwks`, { method: 'POST' })
     expect(response.status).toBe(405)
     expect(response.headers.get('allow')).toBe('GET')
+  })
+
+  // `fetch` cannot write these: each is a request `node:http` accepts and `Request` refuses.
+  test.each(['GET //', 'GET //[', 'GET http://%'])('answers %s with a 400 rather than rejecting', async line => {
+    const answer = await new Promise<string>((resolve, reject) => {
+      let text = ''
+      const socket = connect(port, '127.0.0.1', () => socket.write(`${line} HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n`))
+      socket.setEncoding('utf8')
+      socket.on('data', chunk => {
+        text += chunk
+      })
+      socket.on('end', () => resolve(text))
+      socket.on('error', reject)
+    })
+    expect(answer).toStartWith('HTTP/1.1 400 ')
   })
 })
 

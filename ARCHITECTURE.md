@@ -251,7 +251,9 @@ limits it applies (NFR-S12).
 **Only Node needs an HTTP bridge.** Bun, Deno and workerd hand over a `Request` and take a
 `Response`, so the handler mounts into their servers directly. `./runtimes/fastify` is a plugin over
 the Node bridge, which it imports by package name rather than compiling a second copy in; its scope
-leaves the body unread because Fastify parses it before a route runs (FR-R3).
+leaves the body unread because Fastify parses it before a route runs (FR-R3). A request that cannot be
+read as a `Request` is answered 400 in the bridge: `node:http` drops the handler's promise, so a rejection there
+ends the process.
 
 **Every runtime needs a context provider.** Nothing in `RequestContext` is carried by `Request`,
 and each runtime exposes it differently: `server.requestIP(request)` on Bun, `info.remoteAddr` on

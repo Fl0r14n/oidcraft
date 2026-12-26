@@ -138,9 +138,21 @@ export const toNodeHandler = (
   options: NodeBridgeOptions = {}
 ): NodeHandler => {
   const context = nodeContext(options)
+  const read = (incoming: IncomingMessage) => {
+    try {
+      return { request: toRequest(incoming, issuer), context: context(incoming) }
+    } catch {
+      return undefined
+    }
+  }
   return async (incoming, outgoing) => {
-    const response = await handle(toRequest(incoming, issuer), context(incoming))
-    await sendResponse(response, outgoing)
+    const received = read(incoming)
+    // `node:http` drops this promise, and Node exits on a rejection: nothing a client writes may cause one (FR-R3).
+    if (!received) {
+      outgoing.writeHead(400).end()
+      return
+    }
+    await sendResponse(await handle(received.request, received.context), outgoing)
   }
 }
 

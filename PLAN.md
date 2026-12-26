@@ -15,12 +15,13 @@ functional requirement in `REQUIREMENTS.md`.
 `vue` 11.0.0, `react` 6.0.0 and `angular` 13.0.0, then `core` 0.6.1, `adapter` 0.4.1 and the provider 0.10.1, and on
 2026-12-10 `adapter` 0.4.2, the provider 0.10.2 and `drizzle`, `kysely` and `typeorm` 0.4.1, on 2026-12-16 the
 provider 0.11.0, and on 2026-12-26 `core` 0.7.0, `client` 0.6.0, `adapter` 0.5.0, the provider 0.12.0, the four storage
-adapters 0.5.0, `vue` 12.0.0, `react` 7.0.0 and `angular` 14.0.0 —
+adapters 0.5.0, `vue` 12.0.0, `react` 7.0.0 and `angular` 14.0.0, then the provider 0.12.1 and `vue` 12.0.1 —
 with the docs site at https://fl0r14n.github.io/oidcraft/.
 Each release's notes, what to change when upgrading included, are on its GitHub release.
 
 **Provider 0.3.0 and earlier are not to be put in front of real identities**: they ship a session
 takeover through `sid` and the other security faults fixed in 0.4.0.
+**Provider 0.12.0 and earlier can be ended by one request** when served by `toNodeHandler` on `node:http` or Express 4.
 
 The authorization code grant with mandatory PKCE, interaction suspend/resume, token issuance with
 rotation and replay revocation, UserInfo, revocation, introspection, logout in both directions,
@@ -372,6 +373,22 @@ Each step ends green on `bun run verify` and is committed on `main`; a release i
   question `@oidcraft/angular`'s component did (below): that entry already needed both workarounds
   above to ship at all.
 
+## To decide: Bun in place of tsdown
+
+Tried 2026-12-26 on Bun 1.5.0: `Bun.build` with `dts: true` builds all twelve packages, `core` first. A consumer of six of
+them type-checks as it does today under `nodenext` and `bundler`, the server entries load on Node, and the suite passes but
+for the nine export-map tests that expect `.mjs`. `typescript` stays either way (Waiting on upstream).
+
+- **For:** one tool fewer.
+- **Against:** declarations come one per source file, and `.aot.ts` files beside them, so the provider goes from 424 to
+  760 KB; the output is what hosts install, and `dts` is new in 1.5.
+- **It takes:** a build script, `bun build --library` having no way to take the Vue plugin; `dependencies`, peers and the
+  package's own name kept external, or the provider ships several `OAuthError`s; a `paths` entry for each package that
+  imports itself by name; `'use client'` put back on React's `index` and `component`, which the trial lost; `exports`,
+  `verify-entries.ts` and the export-map tests moved to `.js` and `.d.ts`.
+
+Recommended for the next minor version and not before, on its own.
+
 ## Waiting on upstream
 
 Checked 2026-12-26.
@@ -384,6 +401,16 @@ replacements considered.
 **`@vue/content-mapper` is an alpha**, pinned to exactly 4.0.0-alpha.19 in every package with SFCs. Move to a caret
 range once 4.0.0 is out. `tsconfig.vue.json` can fold back into `tsconfig.json` when `bun lint` accepts a tsconfig
 that names a mapper (oven-sh/bun#48312).
+
+**The Vue plugin for Bun is a community one**, `bun-plugin-vue3` 1.1.0: Vue publishes none, and Bun neither runs nor
+bundles a `.vue` file by itself (oven-sh/bun#45163 asks for native lint and check, not for that). Looked at 2026-12-26:
+
+- **`unplugin-vue/bun`**, better maintained and already what builds `@oidcraft/vue`. It needs `script.fs` passed in, as
+  `packages/vue/tsdown.config.ts` does. Put in place of `bun-plugin-vue3` in the apps and the test preload it failed 17
+  tests, mostly of server-rendered pages, for a reason not looked into. That is the next step if we move.
+- **`@vizejs/unplugin`** has a `./bun/serve` entry, and is an alpha.
+
+`typescript` stays whichever is chosen while `@vue/content-mapper` does the type check: the mapper loads it.
 
 **The docs site stays on Vite 5 through VitePress 1.6.4**, and `bun audit` reports a critical advisory in it
 (GHSA-p4f5-76q4-ffq7: a dev server open to the network runs remote code). Never serve `bun run docs` with `--host`.

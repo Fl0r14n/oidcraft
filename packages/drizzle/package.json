@@ -48,8 +48,8 @@
     "@oidcraft/adapter": "workspace:^",
     "@oidcraft/sql": "workspace:*",
     "@types/pg": "^8.23.1",
-    "drizzle-orm": "1.0.0-rc.5",
-    "mysql2": "^3.24.6",
+    "drizzle-orm": "1.0.0-rc.6",
+    "mysql2": "^3.27.0",
     "pg": "^8.23.1"
   },
   "publishConfig": {

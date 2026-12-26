@@ -8,8 +8,7 @@
 # Nothing persists: a test makes its own schema or key prefix and drops it.
 services:
   postgres:
-    # Postgres 19 is not released yet; rc1 is the newest image. Move to 19 when it ships.
-    image: postgres:19rc1-alpine
+    image: postgres:19-alpine
     environment:
       POSTGRES_PASSWORD: oidcraft
       POSTGRES_DB: oidcraft

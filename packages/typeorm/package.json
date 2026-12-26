@@ -48,10 +48,10 @@
     "@oidcraft/adapter": "workspace:^",
     "@oidcraft/sql": "workspace:*",
     "@types/pg": "^8.23.1",
-    "mysql2": "^3.24.6",
+    "mysql2": "^3.27.0",
     "pg": "^8.23.1",
-    "sql.js": "^1.16.0",
-    "typeorm": "^1.1.2"
+    "sql.js": "^1.17.0",
+    "typeorm": "^1.1.4"
   },
   "publishConfig": {
     "access": "public"

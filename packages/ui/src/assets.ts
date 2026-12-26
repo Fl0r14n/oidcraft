@@ -20,7 +20,8 @@ const font = (file: string) => Bun.file(Bun.fileURLToPath(import.meta.resolve(`@
 
 const FONTS: Record<string, ReturnType<typeof font>> = {
   'public-sans-latin.woff2': font('public-sans-latin-wght-normal.woff2'),
-  'public-sans-latin-ext.woff2': font('public-sans-latin-ext-wght-normal.woff2')
+  'public-sans-latin-ext.woff2': font('public-sans-latin-ext-wght-normal.woff2'),
+  'public-sans-extra.woff2': font('public-sans-extra-wght-normal.woff2')
 }
 
 /** Where the demo mounts `assets`; another prefix is `urls.stylesheet` in `createScreens` and the same route. */

@@ -24,7 +24,7 @@ jobs:
         ports:
           - 6379:6379
       postgres:
-        image: postgres:19rc1-alpine
+        image: postgres:19-alpine
         env:
           POSTGRES_PASSWORD: oidcraft
           POSTGRES_DB: oidcraft
@@ -53,7 +53,7 @@ jobs:
       MYSQL_URL: mysql://root:oidcraft@127.0.0.1:3306/oidcraft?allowPublicKeyRetrieval=true
       MARIADB_URL: mysql://root:oidcraft@127.0.0.1:3307/oidcraft
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: latest
@@ -80,7 +80,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: latest
@@ -140,7 +140,7 @@ jobs:
       OIDCRAFT_PROFILE: ${{ matrix.profile }}
       OIDCRAFT_FORGET_CONSENT: ${{ matrix.forget_consent }}
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: latest

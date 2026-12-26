@@ -74,14 +74,10 @@ export type AuthenticationResult =
   | { ok: false; reason: 'locked'; lock: Expiring }
 
 export type SecondFactorResult =
-  | { ok: true; method: 'otp' | 'recovery' }
-  | { ok: false; reason: 'invalid' }
-  | { ok: false; reason: 'locked'; lock: Expiring }
+  { ok: true; method: 'otp' | 'recovery' } | { ok: false; reason: 'invalid' } | { ok: false; reason: 'locked'; lock: Expiring }
 
 export type PasskeySignUpOptionsResult<Options> =
-  | { ok: true; options: Options }
-  | { ok: false; reason: 'taken' }
-  | { ok: false; reason: 'username'; problem: UsernameProblem }
+  { ok: true; options: Options } | { ok: false; reason: 'taken' } | { ok: false; reason: 'username'; problem: UsernameProblem }
 
 export type PasskeySignUpResult =
   | { ok: true; accountId: string; recoveryCodes: string[] }
@@ -89,9 +85,7 @@ export type PasskeySignUpResult =
   | { ok: false; reason: 'name'; problem: PasskeyNameProblem }
 
 export type RecoveryResult =
-  | { ok: true; accountId: string; token: string }
-  | { ok: false; reason: 'invalid' }
-  | { ok: false; reason: 'locked'; lock: Expiring }
+  { ok: true; accountId: string; token: string } | { ok: false; reason: 'invalid' } | { ok: false; reason: 'locked'; lock: Expiring }
 
 export type SignUpResult =
   | { ok: true; accountId: string }

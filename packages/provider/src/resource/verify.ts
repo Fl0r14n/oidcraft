@@ -136,8 +136,7 @@ export type VerifiedAccessToken = {
 }
 
 export type AccessTokenVerification =
-  | { ok: true; token: VerifiedAccessToken }
-  | { ok: false; reason: AccessTokenRefusal; description: string; response: Response }
+  { ok: true; token: VerifiedAccessToken } | { ok: false; reason: AccessTokenRefusal; description: string; response: Response }
 
 export const verifyAccessToken = async (
   config: ResolvedConfig,

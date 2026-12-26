@@ -348,16 +348,20 @@ Each step ends green on `bun run verify` and is committed on `main`; a release i
 
 ## Waiting on upstream
 
-Checked 2026-12-10, and TypeScript, `tsdown` and Bun again on 2026-12-26.
+Checked 2026-12-26.
 
-**`@oidcraft/ui/bun-plugin` patches `@vuetify/v0`** for its import cycles under Bun's dev bundler. 1.4.0
-has thirteen (`utilities/instance` with `utilities/helpers`, and twelve components with their own child).
+**`@oidcraft/ui/bun-plugin` patches `@vuetify/v0`** for its import cycles under Bun's dev bundler. 1.5.0
+has fourteen (`utilities/instance` with `utilities/helpers`, and thirteen components with their own child).
 `bun-plugin.test.ts` fails once v0 has none, and the cycle patches can go then; if it breaks again, Reka UI for the dialog and TanStack Table for the table are the
 replacements considered.
 
 **`@vue/language-core` is held at ~3.3.14** by the root `overrides`. 3.4 makes `vue-tsgo` 0.3.0, the newest,
 lose a component's `generic` parameters (`UiDataTable.vue`: "Cannot find name 'T'"), which fails every
 `check` that includes `@oidcraft/ui`. Lift the override when a `vue-tsgo` release reads them under 3.4.
+
+**The docs site stays on Vite 5 through VitePress 1.6.4**, and `bun audit` reports a critical advisory in it
+(GHSA-p4f5-76q4-ffq7: a dev server open to the network runs remote code). Never serve `bun run docs` with `--host`.
+The way out is VitePress 2, at 2.0.0-alpha.21.
 
 **Angular's compiler still needs TypeScript 6.0**, `@angular/compiler-cli` 22.4.0-next.1 included, so
 `apps/demo-angular` stays outside the workspace (ARCHITECTURE.md §8.4).

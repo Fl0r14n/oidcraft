@@ -50,9 +50,9 @@
     "@oidcraft/adapter": "workspace:^",
     "@oidcraft/sql": "workspace:*",
     "@types/pg": "^8.23.1",
-    "kysely": "^0.29.8",
+    "kysely": "^0.29.10",
     "kysely-bun-sqlite": "^0.4.0",
-    "mysql2": "^3.24.6",
+    "mysql2": "^3.27.0",
     "pg": "^8.23.1"
   },
   "publishConfig": {

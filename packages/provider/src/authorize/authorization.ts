@@ -27,8 +27,7 @@ export const subjectMismatch = async (config: ResolvedConfig, client: Client, re
   request.claims?.sub !== undefined && (await subjectFor(config, client, accountId)) !== request.claims.sub
 
 export type AuthorizationOutcome =
-  | { kind: 'response'; values: Record<string, string> }
-  | { kind: 'interaction'; id: string; reason: 'login' | 'consent' }
+  { kind: 'response'; values: Record<string, string> } | { kind: 'interaction'; id: string; reason: 'login' | 'consent' }
 
 // Suspends what it cannot decide (FR-I1); `prompt=none` turns every suspension into an error (OIDC Core §3.1.2.6).
 export const authorize = async (

@@ -87,7 +87,7 @@
     "@testing-library/react": "latest",
     "@types/react": "latest",
     "@types/react-dom": "latest",
-    "axios": "^1.21.1",
+    "axios": "^1.23.0",
     "react": "latest",
     "react-dom": "latest"
   },

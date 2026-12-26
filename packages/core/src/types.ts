@@ -106,12 +106,7 @@ export type AuthorizationCodeParameters = {
 
 export type OAuthParameters = ResourceOwnerParameters | AuthorizationCodeParameters
 export type OAuthTypeConfig =
-  | OpenIdConfig
-  | AuthorizationCodePKCEConfig
-  | AuthorizationCodeConfig
-  | ImplicitConfig
-  | ResourceOwnerConfig
-  | ClientCredentialConfig
+  OpenIdConfig | AuthorizationCodePKCEConfig | AuthorizationCodeConfig | ImplicitConfig | ResourceOwnerConfig | ClientCredentialConfig
 
 /** Not an `enum`, which `erasableSyntaxOnly` forbids: a member in type position is `typeof OAuthType.IMPLICIT`. */
 export const OAuthType = {

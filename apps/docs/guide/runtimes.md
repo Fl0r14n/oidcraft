@@ -3,7 +3,7 @@
 The provider is one function, `provider.handle(request, context)`: a WHATWG `Request` and a
 `RequestContext` in, a `Response` out. Nothing in its import graph touches `node:*`, and every
 cryptographic operation goes through WebCrypto via `jose` (FR-R1, FR-R2). The supported hosts are
-Bun ≥ 1.4, Node ≥ 24.7, Deno, and workerd-shaped runtimes such as Cloudflare Workers (FR-R3).
+Bun ≥ 1.5, Node ≥ 24.7, Deno, and workerd-shaped runtimes such as Cloudflare Workers (FR-R3).
 
 What differs between them is small, and lives in one entry per runtime under
 `@oidcraft/provider/runtimes/*`. Each touches only its own runtime's globals and holds no protocol
@@ -19,8 +19,8 @@ in production.
 
 | runtime            | entry              | HTTP bridge     | client IP from                                  | client certificate                     | password hasher      |
 | ------------------ | ------------------ | --------------- | ----------------------------------------------- | -------------------------------------- | -------------------- |
-| Bun                | `runtimes/bun`     | none            | `server.requestIP(request)`                     | never (G-8)                            | `bunPasswordHasher`  |
-| Node               | `runtimes/node`    | `toNodeHandler` | the socket, or a proxy header if you opt in       | thumbprint only, if the TLS layer verified it | `nodePasswordHasher` |
+| Bun                | `runtimes/bun`     | none            | `server.requestIP(request)`                     | never; use `runtimes/node` on `node:https` (G-8) | `bunPasswordHasher`  |
+| Node               | `runtimes/node`    | `toNodeHandler` | the socket, or a proxy header if you opt in       | from the TLS socket, marked verified or not | `nodePasswordHasher` |
 | Fastify            | `runtimes/fastify` | `toFastifyPlugin`, on the Node bridge | as Node                     | as Node                                | as Node              |
 | Deno               | `runtimes/deno`    | none            | the handler's `info.remoteAddr`                 | not supplied                           | none shipped         |
 | Cloudflare Workers | `runtimes/workerd` | none            | the `CF-Connecting-IP` header                   | from `request.cf`, if the edge verified it | none shipped     |
@@ -70,10 +70,11 @@ asks the server for the peer address:
 
 `port: 0` picks a free port, which is what the test needs; use your own.
 
-**No mTLS on Bun.** `Bun.serve` can request a client certificate, but exposes no way to read it, so
-the context never carries one. `tls_client_auth`, `self_signed_tls_client_auth` and
-certificate-bound tokens are unavailable on Bun until Bun exposes the certificate (G-8). DPoP and
-`private_key_jwt` cover sender-constraining and client authentication there.
+**No mTLS under `Bun.serve`.** It can request a client certificate, but exposes no way to read it, so
+the context never carries one, and `tls_client_auth`, `self_signed_tls_client_auth` and
+certificate-bound tokens are unavailable (G-8). DPoP and `private_key_jwt` cover sender-constraining
+and client authentication there. If you need mTLS on Bun, mount the provider with `toNodeHandler` on
+a `node:https` server, exactly as [on Node](#node).
 
 ## Node
 
@@ -181,10 +182,14 @@ request (FR-R5, NFR-D2):
 
 <<< @/samples/runtimes.test.ts#mtls-refused{ts}
 
-`build()` throws a `ConfigurationError` naming `tls_client_auth`. On Node behind an `https` listener
-that verifies client certificates, or on Workers with mTLS configured at the edge, declare it:
+`build()` throws a `ConfigurationError` naming `tls_client_auth`. On Node or Bun behind a
+`node:https` listener with `requestCert: true`, or on Workers with mTLS configured at the edge, declare it:
 
 <<< @/samples/runtimes.test.ts#mtls-node{ts}
+
+`self_signed_tls_client_auth` also needs `rejectUnauthorized: false` on the listener, which would
+otherwise refuse a self-signed certificate before the provider sees it. The provider still refuses
+one the listener did not verify for `tls_client_auth` (RFC 8705 §2.2).
 
 Discovery then advertises the method and `tls_client_certificate_bound_access_tokens`. Without the
 capability, neither is advertised, because advertising what the runtime cannot do would be a lie

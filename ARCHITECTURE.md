@@ -7,7 +7,7 @@ How oidcraft is built. `REQUIREMENTS.md` says what it must do; every section her
 
 | Choice               | Version    | Why                                                                                                                                                      |
 | -------------------- | ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Bun**              | ≥ 1.4.4    | Workspaces, test runner, bundler and HTTP server in one tool. The _development_ runtime; the published packages target no runtime in particular (FR-R1). |
+| **Bun**              | ≥ 1.5.0    | Workspaces, test runner, bundler and HTTP server in one tool. The _development_ runtime; the published packages target no runtime in particular (FR-R1). |
 | **TypeScript**       | 7.1.x      | `bun check` for `.ts`, `vue-tsgo` for packages with SFCs; `typescript` stays for tsdown's declaration emit.                                              |
 | **Tailwind**         | 4.3.x      | Styling for both apps, via `bun-plugin-tailwind`. No other CSS pipeline.                                                                                 |
 | **@vuetify/v0**      | 1.3.x      | Headless Vue primitives, in the **admin surface only** (§8.1). Vue 3.5 is its only dependency.                                                           |
@@ -243,9 +243,11 @@ per runtime under `@oidcraft/provider/runtimes/*`, each touching only its own gl
 protocol logic (FR-R3); `verify-entries.ts` fails the build if `node:`, `Bun.` or `Deno.` appears
 outside the entry that owns it (§2.2).
 
-**mTLS client authentication is unavailable on Bun.** `Bun.serve` can request a client certificate
+**mTLS client authentication is unavailable under `Bun.serve`.** It can request a client certificate
 but exposes no way to read it, so `tls_client_auth` and certificate-bound tokens are refused at
-construction there rather than advertised (`G-8`, FR-R5).
+construction there rather than advertised (`G-8`, FR-R5). On Bun a `node:https` server through
+`./runtimes/node` supplies the certificate as on Node; `runtimes/node/mtls.test.ts` runs that
+handshake.
 
 ```
 Request

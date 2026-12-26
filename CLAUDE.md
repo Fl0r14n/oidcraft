@@ -141,7 +141,7 @@ bun run docs             # the docs site, VitePress on :5173
   served entrypoint, so the root one does not reach `apps/*`. Missing, it does not error — a `.vue`
   import resolves to a path string and the page renders blank.
 - **`vue-tsc` does not run on TypeScript 7, and `bun check` skips `.vue` files.** Every `typecheck` is
-  `bun check` (Bun ≥ 1.4.4), which defers to a package's `check` script: `vue-tsgo --noEmit` in each
+  `bun check`, which defers to a package's `check` script: `vue-tsgo --noEmit` in each
   package with SFCs, TypeScript 6 `tsc` in the Angular demo. Never drop that `check` script — the
   package would still pass, with its components unchecked. Not `tsgo` — that is the older `@typescript/native-preview` binary. Do not drop `typescript`:
   tsdown emits declarations with it.

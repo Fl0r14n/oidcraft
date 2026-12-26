@@ -43,7 +43,7 @@ The packages run on Node 24.7 or later, Bun, Deno and Cloudflare Workers. The
 
 ## Try it
 
-With Bun 1.4.4 or later:
+With Bun 1.5.0 or later:
 
 ```sh
 bun install

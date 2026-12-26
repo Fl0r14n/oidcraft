@@ -294,20 +294,21 @@ the host:
 
 ## Known gaps and open questions
 
-### mTLS is unavailable on Bun (G-8)
+### mTLS is unavailable under `Bun.serve` (G-8)
 
 `Bun.serve` can ask for a client certificate during the TLS handshake, but it gives the request
-handler no way to read the certificate. As of Bun 1.4.4 (re-checked 2026-10-28), `node:https` under
-Bun reports a verified handshake with an empty certificate. Only `node:tls` and `Bun.listen` sockets
-expose it. On Bun, therefore, `tls_client_auth`, `self_signed_tls_client_auth` (FR-C4) and
-certificate-bound tokens (FR-C13) are refused at construction and are absent from discovery (FR-R5).
-Advertising them would be a lie.
+handler no way to read the certificate (checked on Bun 1.5.0). Under it, therefore,
+`tls_client_auth`, `self_signed_tls_client_auth` (FR-C4) and certificate-bound tokens (FR-C13) are
+refused at construction and are absent from discovery (FR-R5). Advertising them would be a lie.
 
-On Bun, DPoP and `private_key_jwt` cover sender-constraining and client authentication, which FAPI
-2.0 itself accepts. Another design was considered and not built: trusting a header set by an
-mTLS-terminating proxy. Every host enabling it would have to make the proxy overwrite that header,
-and getting that wrong means client impersonation the library cannot detect. It gets built only if
-an mTLS-only deployment on Bun turns up. Node and workerd are unaffected.
+A `node:https` server on Bun through `toNodeHandler` does supply the certificate, as on
+Node ([runtimes](/guide/runtimes#bun)). Bun before 1.5 reported an empty certificate there, so every
+mTLS client was refused; it is not supported (FR-R3).
+
+Under `Bun.serve`, DPoP and `private_key_jwt` cover sender-constraining and client authentication,
+which FAPI 2.0 itself accepts. Another design was considered and not built: trusting a header set by
+an mTLS-terminating proxy. Every host enabling it would have to make the proxy overwrite that header,
+and getting that wrong means client impersonation the library cannot detect.
 
 ### The other open questions
 

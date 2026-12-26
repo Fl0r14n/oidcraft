@@ -4,7 +4,7 @@ import { createSafeFetch, type ProxyTrust, proxiedClientIp, type RequestContext 
 type BunServer = { requestIP(request: Request): { address: string } | null }
 
 /**
- * Supplies only what `Request` omits (FR-R4). Bun exposes no peer certificate, so mTLS client auth is unavailable here (G-8).
+ * Supplies only what `Request` omits (FR-R4). `Bun.serve` exposes no peer certificate, so mTLS needs `./runtimes/node` on `node:https` (G-8).
  * Behind a proxy that is the only way in, `trustProxy` names the header it reports the client in; otherwise every client
  * is the proxy's address.
  */

@@ -95,6 +95,7 @@
     "access": "public"
   },
   "engines": {
+    "bun": ">=1.5.0",
     "node": ">=24.7"
   },
   "dependencies": {

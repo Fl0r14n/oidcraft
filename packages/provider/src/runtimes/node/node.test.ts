@@ -69,8 +69,7 @@ describe('nodeContext', () => {
     expect(nodeContext()(incoming('6.6.6.6')).clientIp).toBe('10.0.0.2')
   })
 
-  // Bun's node:tls hands over no client certificate (G-8), so a real handshake cannot run here; the
-  // socket is a stand-in carrying the DER a TLS socket would. Checked over real TLS on Node 26.
+  // A stand-in socket carrying the DER a TLS socket would; mtls.test.ts runs the real handshake.
   const presenting = (pem: string, authorized: boolean) =>
     ({
       headers: {},

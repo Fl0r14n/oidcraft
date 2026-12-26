@@ -71,6 +71,9 @@ in the `claims` parameter (FR-C22) refuses a login that reports less, but nothin
 
 ## Open
 
+- **The next release of each package asks for Bun ≥ 1.5** (FR-R3, `engines.bun`), up from 1.4: say so in its notes. No code
+  needs it but mTLS over `node:https` (G-8).
+
 - **What FR-C24 leaves out, on purpose until a deployment needs it:** an assertion bound by `cnf`
   (draft §9.11, and its `jwt-dpop` grant type) is refused rather than checked; Claude's own beta
   assertions, whose `sub` is opaque, are not accepted, since only an email would find their account;
@@ -359,10 +362,10 @@ lose a component's `generic` parameters (`UiDataTable.vue`: "Cannot find name 'T
 **Angular's compiler still needs TypeScript 6.0**, `@angular/compiler-cli` 22.4.0-next.1 included, so
 `apps/demo-angular` stays outside the workspace (ARCHITECTURE.md §8.4).
 
-**Bun: `node:https` on 1.5.0 carries the fix for mTLS**, to be verified (oven-sh/bun#46528, merged 2026-12-04, which
-makes `req.socket` a `tls.TLSSocket` and fixes oven-sh/bun#16834). mTLS should now work on Bun through
-`./runtimes/node`'s `toNodeHandler` on a `node:https` server, not through `Bun.serve`; repeating G-8's verification
-comes first. Nothing tracks exposing the client certificate to a `Bun.serve` handler.
+**Bun: `Bun.serve` hands its handler no client certificate** (G-8, checked on 1.5.0), and nothing upstream tracks it.
+mTLS on Bun goes through `./runtimes/node` on a `node:https` server. Verified 2026-12-26 against Node 26 with `curl` and
+`openssl`: both answered alike over TLS 1.2 and 1.3, for a signed, self-signed, wrong-CA, expired and absent certificate,
+on resumed sessions and on 600 mixed connections.
 
 ## Recorded here because code and docs point at it
 

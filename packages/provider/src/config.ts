@@ -84,7 +84,7 @@ export const DEFAULT_TTL: Ttl = {
  * rather than advertised, because advertising it in discovery would be a lie (FR-R5).
  */
 export type Capabilities = {
-  /** Whether a `RequestContext.clientCertificate` can ever arrive. False on Bun (`G-8`). */
+  /** Whether a `RequestContext.clientCertificate` can ever arrive. False under `Bun.serve` (`G-8`). */
   clientCertificate: boolean
   /** Whether that certificate arrives with its SANs: true from `./runtimes/node`, false on Workers (RFC 8705 §2.1.2). */
   clientCertificateSans: boolean

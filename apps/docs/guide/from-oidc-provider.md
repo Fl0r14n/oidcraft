@@ -39,8 +39,9 @@ The honest answer comes first.
   in connect, express, fastify, hapi, koa and nest applications. oidcraft documents mounting into a
   runtime's own server, so on Node you write the glue to your framework yourself.
 
-oidcraft runs on Bun as well as Node, but mTLS is not available there (G-8). If you need mTLS
-and chose oidcraft to run on Bun, you will not get it.
+oidcraft runs on Bun as well as Node, but mTLS is not available under `Bun.serve` (G-8). If you need
+mTLS on Bun, serve the provider through `node:https` instead
+([runtimes](/guide/runtimes#bun)).
 
 If none of these apply, the rest of this page is about what changes when you switch.
 

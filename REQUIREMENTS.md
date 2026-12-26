@@ -666,8 +666,9 @@ keys, and two realms sharing a signing key are refused.
 **FR-R2** — All cryptography goes through WebCrypto (`crypto.subtle`, `crypto.getRandomValues`)
 via `jose`. No `node:crypto`, no native addon, no dependency on a C++ build.
 
-**FR-R3** — Supported hosts: Bun ≥ 1.4, Node ≥ 24.7, Deno, and workerd-shaped runtimes. Node 24.7 is
-the first with argon2 in `node:crypto`, which `./runtimes/node`'s password hasher needs (FR-I7).
+**FR-R3** — Supported hosts: Bun ≥ 1.5, Node ≥ 24.7, Deno, and workerd-shaped runtimes. Bun 1.5 is the
+first whose `node:https` hands over a client certificate (`G-8`). Node 24.7 is the first with argon2 in
+`node:crypto`, which `./runtimes/node`'s password hasher needs (FR-I7).
 
 Only **Node** needs an HTTP bridge, because `node:http` speaks `IncomingMessage`/`ServerResponse`
 rather than `Request`/`Response`. Bun, Deno and workerd hand the core a `Request` and take a
@@ -893,17 +894,16 @@ identities. Per-realm storage makes that structural. A deployment with more real
 databases scopes one backend instead: a Redis `prefix`, a Postgres schema, a SQLite file each.
 
 **G-8 — mTLS on Bun.** `Bun.serve` accepts `tls.requestCert`, so the handshake can ask for a client
-certificate and verifies it, but hands the handler nothing: its `Server` interface exposes only
-`requestIP`, `timeout`, `upgrade`, `publish` and `ref`/`unref`. `node:https` on Bun reports
-`authorized: true` with an empty certificate — no subject, no DER, no fingerprint
-(oven-sh/bun#16834). Only `node:tls` and `Bun.listen` sockets expose it (as of Bun 1.4.4). So
-`tls_client_auth`, `self_signed_tls_client_auth` (FR-C4) and certificate-bound tokens (FR-C13) are
-not implementable on Bun without dropping to `node:tls`. Decided: they stay unavailable on Bun
-(FR-R5) until Bun exposes the certificate. DPoP (FR-C13's alternative) and `private_key_jwt` cover
-sender-constraining and client authentication there, as FAPI 2.0 itself accepts. A certificate
-header from a trusted mTLS-terminating proxy is not built: every host enabling it must make the
-proxy overwrite that header, and a misconfiguration is client impersonation the library cannot
-detect. Build it if an mTLS-only deployment on Bun appears. Node and workerd are unaffected.
+certificate and verifies it, but hands the handler nothing. `node:https` on Bun hands over the
+certificate and whether it verified since Bun 1.5.0 (oven-sh/bun#16834); before that it reported
+`authorized: true` with an empty one. Decided: `tls_client_auth`, `self_signed_tls_client_auth`
+(FR-C4) and certificate-bound tokens (FR-C13) are available on Bun through `./runtimes/node`
+on a `node:https` server, where the host declares the capability as it does on Node, and stay
+unavailable under `Bun.serve` (FR-R5) until it exposes the certificate. There, DPoP (FR-C13's
+alternative) and `private_key_jwt` cover sender-constraining and client authentication, as FAPI 2.0
+itself accepts. A certificate header from a trusted mTLS-terminating proxy is not built: every host
+enabling it must make the proxy overwrite that header, and a misconfiguration is client
+impersonation the library cannot detect. Node and workerd are unaffected.
 
 **G-9 — Account lockout as denial of service.** FR-I7 locks an account after failed attempts, as
 NIST SP 800-63B-4 §3.2.2 asks, which also lets anyone who knows a username lock its owner out, and

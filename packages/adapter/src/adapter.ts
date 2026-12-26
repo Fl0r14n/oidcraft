@@ -57,6 +57,15 @@ export type FullAdapter = BrokeringAdapter & CredentialsAdapter & RealmsAdapter
  */
 export type Changes<T, Fixed extends keyof T> = { [Field in Exclude<keyof T, Fixed>]?: T[Field] | undefined }
 
+/** A record `create` writes once and `update` then changes, found by the one id its store names. */
+export type RecordStore<T, Fixed extends keyof T> = {
+  find(id: string): Promise<T | undefined>
+  /** Writes only when nothing the store holds unique is taken, atomically, and resolves whether it wrote: of racing writers one wins. */
+  create(record: T): Promise<boolean>
+  update(id: string, changes: Changes<T, Fixed>): Promise<boolean>
+  destroy(id: string): Promise<void>
+}
+
 /** Only `find` is required, so a deployment can serve a fixed set of clients; registration then refuses (FR-C9). */
 export type ClientStore = {
   find(clientId: string): Promise<Client | undefined>
@@ -158,32 +167,23 @@ export type LinkedIdentityStore = {
   destroy(upstream: string, subject: string): Promise<void>
 }
 
-/** Unique by account and by username (FR-I7). */
-export type CredentialStore = {
-  find(accountId: string): Promise<Credential | undefined>
+/**
+ * By account id. The username is unique too, so two sign-ups racing for one name never both win, and an `update` to one another
+ * account holds throws and writes nothing (FR-I7).
+ */
+export type CredentialStore = RecordStore<Credential, 'accountId'> & {
   findByUsername(username: string): Promise<Credential | undefined>
-  /** Writes only when neither the account nor the username exists, atomically: two sign-ups racing for one name must not both win. */
-  create(credential: Credential): Promise<boolean>
-  /** Throws for a `username` another account holds, and writes nothing. */
-  update(accountId: string, changes: Changes<Credential, 'accountId'>): Promise<boolean>
-  destroy(accountId: string): Promise<void>
 }
 
-/** Keyed by credential id, which the authenticator chooses: an assertion names its credential, not its account. */
-export type PasskeyStore = {
-  find(credentialId: string): Promise<Passkey | undefined>
+/**
+ * By credential id, which the authenticator chooses: an assertion names its credential, not its account. One registered to an
+ * account is never moved to another (FR-I8).
+ */
+export type PasskeyStore = RecordStore<Passkey, 'accountId' | 'credentialId'> & {
   listForAccount(accountId: string): Promise<Passkey[]>
-  /** Writes only when the credential id is free, atomically: a credential registered to one account is never moved to another (FR-I8). */
-  create(passkey: Passkey): Promise<boolean>
-  update(credentialId: string, changes: Changes<Passkey, 'accountId' | 'credentialId'>): Promise<boolean>
-  destroy(credentialId: string): Promise<void>
 }
 
-export type RealmStore = {
-  find(id: string): Promise<Realm | undefined>
+/** By realm id (FR-M4). */
+export type RealmStore = RecordStore<Realm, 'id'> & {
   list(): Promise<Realm[]>
-  /** Writes only when the id is free, atomically: two operators creating one realm must not both win. */
-  create(realm: Realm): Promise<boolean>
-  update(id: string, changes: Changes<Realm, 'id'>): Promise<boolean>
-  destroy(id: string): Promise<void>
 }

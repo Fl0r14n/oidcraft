@@ -333,8 +333,9 @@ is **a set of narrow capability stores**, not one table keyed by a model-name st
 | `ReplayGuard`         | One-shot values (NFR-S5).                                                                                         |
 | `LinkedIdentityStore` | `(upstream, subject) → account` links. Optional; only brokering deployments need it.                              |
 
-Each store is its own type with every method written out, so what an adapter has to implement is read in
-one place; the names are shared (§9.3), the types are not. A composite key is passed as arguments
+Each store is its own type, and only the three that are the same in every method, credentials, passkeys and
+realms, are a `RecordStore` with their own lookup added; a store never takes a method of a shared type
+away. The rest share names (§9.3), not types. A composite key is passed as arguments
 (`artifacts.find(kind, id)`), and each store has only the lookups the protocol needs indexed. How a record is
 written follows from who writes it:
 

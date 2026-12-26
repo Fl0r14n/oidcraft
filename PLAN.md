@@ -92,7 +92,8 @@ in the `claims` parameter (FR-C22) refuses a login that reports less, but nothin
   - Gone from the contract: `upsert` of grants (`merge`), credentials, passkeys and realms (`create`, `update`), and
     `artifacts.findByUserCode`, since a device request is its own `user_code` record from the start (FR-C7). A credential's
     `username` changes through `update`. The types `EntityStore` and `UpdatableStore`
-    are gone: each store is written out in full, with `Changes` for what an `update` takes.
+    are gone: credentials, passkeys and realms are a `RecordStore`, every other store is written out in full, and `Changes`
+    is what an `update` takes.
   - Ending a session, by a logout or through `management.sessions.destroy`, now revokes the access tokens of the sign-ins made in it
     too, in every client, unless they hold `offline_access` (FR-T7). It costs one read by account and a delete per sign-in; a
     code redemption without `offline_access` reads its session once more. A sign-in from before the update keeps its access

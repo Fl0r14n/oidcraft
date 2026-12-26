@@ -18,6 +18,7 @@ export type {
   PasskeyStore,
   RealmStore,
   RealmsAdapter,
+  RecordStore,
   ReplayGuard,
   SessionStore
 } from './adapter'

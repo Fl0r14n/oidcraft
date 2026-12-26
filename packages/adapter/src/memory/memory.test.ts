@@ -26,6 +26,30 @@ describe('memory adapter', () => {
     expect(seen.sort()).toEqual(['a/1', 'a/2'])
   })
 
+  // NFR-P1: read one by one, an account's sign-ins of three months are thousands of round trips at a logout.
+  test('an index is listed and swept many entries at a time, and never all at once', async () => {
+    const kv = memoryKv()
+    let now = 0
+    let most = 0
+    const busy = async <T>(run: Promise<T>) => {
+      most = Math.max(most, ++now)
+      await Bun.sleep(0)
+      return run.finally(() => now--)
+    }
+    const adapter = fromKv(
+      { ...kv, find: key => busy(kv.find(key)), destroy: key => busy(kv.destroy(key)) },
+      { keys: await generatedKeyStore() }
+    )
+    const ids = Array.from({ length: 250 }, (_, i) => `f${i}`)
+    const family = { kind: 'family' as const, accountId: 'u1', payload: {}, expiresAt: Date.now() + 60_000 }
+    for (const id of ids) await adapter.artifacts.upsert({ ...family, id })
+    expect((await adapter.artifacts.listBy('accountId', 'u1', 'family')).map(({ id }) => id).sort()).toEqual([...ids].sort())
+    await adapter.artifacts.destroyBy('accountId', 'u1')
+    expect(await adapter.artifacts.listBy('accountId', 'u1', 'family')).toEqual([])
+    expect(most).toBeGreaterThan(50)
+    expect(most).toBeLessThanOrEqual(200)
+  })
+
   // NFR-D6: a store 0.3 wrote holds ISO-string instants and `lockedUntil`; a deploy keeps a suspension and a live session.
   test('records 0.3 wrote read as milliseconds, a suspension kept as the lock', async () => {
     const kv = memoryKv()

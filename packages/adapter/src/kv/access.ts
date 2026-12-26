@@ -2,6 +2,9 @@ import type { Seconds } from '../types'
 import { decode, encode } from './encoding'
 import type { KvStore } from './store'
 
+/** How many entries of one index are read or removed at a time (NFR-P1). */
+const AT_ONCE = 100
+
 const LOCK_TTL: Seconds = 5
 const LOCK_RETRY_MS = 25
 const LOCK_WAITS = (LOCK_TTL * 1000) / LOCK_RETRY_MS + 1
@@ -26,6 +29,11 @@ export const createAccess = (kv: KvStore) => {
     /** Each entry under a prefix, with `rest` what its key adds to it. */
     async *scan(prefix: string) {
       for await (const { key, value } of kv.scan(prefix)) yield { key, value, rest: key.slice(prefix.length) }
+    },
+    /** `run` for each entry under a prefix, many at a time: an index may hold thousands, and one by one each is a round trip. */
+    async forEach(prefix: string, run: (entry: { key: string; rest: string }) => Promise<unknown>) {
+      const entries = await Array.fromAsync(kv.scan(prefix), ({ key }) => ({ key, rest: key.slice(prefix.length) }))
+      for (let from = 0; from < entries.length; from += AT_ONCE) await Promise.all(entries.slice(from, from + AT_ONCE).map(run))
     },
     values: (prefix: string) => Array.fromAsync(kv.scan(prefix), ({ value }) => value),
     /** The ids an index is made of, each the escaped end of its key. */

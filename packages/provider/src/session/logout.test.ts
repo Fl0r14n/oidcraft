@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test'
+import { staticKeyStore } from '@oidcraft/adapter'
 import { decodeProtectedHeader } from 'jose'
 import { withHashedArtifacts } from '../artifacts'
 import type { LogoutNotification } from '../index'
@@ -249,4 +250,61 @@ test('a logout that names no client is confirmed without one', async () => {
   const id = new URL(asked.headers.get('location') as string).pathname.split('/').pop() as string
   expect(await provider.interactions.find(id)).toMatchObject({ kind: 'logout', clientId: '' })
   expect(await withHashedArtifacts(adapter).artifacts.find('interaction', id)).not.toHaveProperty('clientId')
+})
+
+describe('a logout while something is down', () => {
+  const backchannel = () => adapter.clients.upsert?.(client({ backchannelLogoutUri: 'https://rp.example.com/bc' }))
+
+  // FR-C11: a client that cannot be told must not keep the person signed in on a shared computer.
+  test('a KMS that cannot sign the logout token costs the notification, not the logout', async () => {
+    await backchannel()
+    const errors: unknown[] = []
+    const issued = await tokensFor(build())
+    const keys = (await adapter.keys.list()).map(({ kid, alg, publicJwk }) => ({
+      kid,
+      alg,
+      publicJwk,
+      sign: () => Promise.reject(new Error('KMS is down'))
+    }))
+    const provider = build({ adapter: { ...adapter, keys: staticKeyStore(keys) }, onError: error => void errors.push(error) })
+    const response = await endSession(provider, issued.secret, issued.id_token)
+    expect(response.status).toBe(200)
+    expect(response.headers.get('set-cookie')).toContain('Max-Age=0')
+    expect(await adapter.sessions.listForAccount('ada')).toEqual([])
+    expect(errors).toEqual([new Error('KMS is down')])
+  })
+
+  /** The default provider over a store whose nth listing of an account's sign-ins fails. */
+  const listingFails = (nth: number, told: LogoutNotification[][]) => {
+    let calls = 0
+    const artifacts: typeof adapter.artifacts = {
+      ...adapter.artifacts,
+      listBy: (...args) => (++calls === nth ? Promise.reject(new Error('connection lost')) : adapter.artifacts.listBy(...args))
+    }
+    return build({ adapter: { ...adapter, artifacts }, onLogout: notifications => void told.push(notifications) })
+  }
+
+  test('a store that fails before the session goes leaves it to end again, and then its clients are told', async () => {
+    await backchannel()
+    const told: LogoutNotification[][] = []
+    await tokensFor(build())
+    const [session] = await adapter.sessions.listForAccount('ada')
+    const provider = listingFails(1, told)
+    await expect(provider.management.sessions.destroy(session?.id as string)).rejects.toThrow('connection lost')
+    expect(await adapter.sessions.find(session?.id as string)).toBeDefined()
+    expect(told).toEqual([])
+    expect(await provider.management.sessions.destroy(session?.id as string)).toHaveLength(1)
+    expect(await adapter.artifacts.listBy('accountId', 'ada', 'access_token')).toEqual([])
+    expect(told).toHaveLength(1)
+  })
+
+  test('a store that fails after it still has its clients told', async () => {
+    await backchannel()
+    const told: LogoutNotification[][] = []
+    await tokensFor(build())
+    const [session] = await adapter.sessions.listForAccount('ada')
+    await expect(listingFails(2, told).management.sessions.destroy(session?.id as string)).rejects.toThrow('connection lost')
+    expect(await adapter.artifacts.listBy('accountId', 'ada', 'access_token')).toEqual([])
+    expect(told).toHaveLength(1)
+  })
 })

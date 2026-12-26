@@ -353,6 +353,25 @@ describe('management', () => {
       expect(await held('u1')).toEqual(['credential', 'passkey', 'identity'])
     })
 
+    test('a store that fails half way still has the clients told, and a second call finishes', async () => {
+      await provider.management.clients.create(input({ backchannelLogoutUri: 'https://rp.example.com/backchannel' }))
+      await hold('u1')
+      let told = 0
+      const grants = { ...adapter.grants, listForAccount: () => Promise.reject(new Error('connection lost')) }
+      const failing = createProvider({
+        interactionUrl: 'https://op.example.com/interaction',
+        issuer: ISSUER,
+        adapter: { ...adapter, grants },
+        onLogout: notifications => {
+          told += notifications.length
+        }
+      })
+      await expect(failing.management.accounts.destroy('u1')).rejects.toThrow('connection lost')
+      expect(told).toBe(1)
+      await provider.management.accounts.destroy('u1')
+      expect(await held('u1')).toEqual([])
+    })
+
     // The logout tokens are signed first, so a KMS that is down leaves the sessions to be told about next time.
     test('a failure to sign is thrown before a session goes, and a second call finishes', async () => {
       await provider.management.clients.create(input({ backchannelLogoutUri: 'https://rp.example.com/backchannel' }))

@@ -25,39 +25,74 @@ export const staticKeyStore = (keys: ActiveKey[]): KeyStore => {
 export type ReloadingKeyStoreOptions = {
   /** How long a set is served before it is read again, 60 seconds unless said: how soon a rotation, or a leaked key's removal, takes hold. */
   every?: Seconds
-  /** A read that failed. The keys last read stay in use, so without this a removal that never arrived goes unnoticed. */
+  /** A read that failed, or took over two seconds. The keys last read stay in use, so without this a removal that never arrived goes unnoticed. */
   onError?: (error: unknown) => void
 }
+
+/** How long a caller waits for a read while there are keys to go on with. */
+const READ_LIMIT_MS = 2000
 
 /** Keys the host keeps where they change, a secrets manager or a database, read again without a restart (FR-C10). */
 export const reloadingKeyStore = (load: () => Promise<ActiveKey[]>, { every = 60, onError }: ReloadingKeyStoreOptions = {}): KeyStore => {
   let held: ActiveKey[] | undefined
   let staleAt = 0
   let reading: Promise<ActiveKey[]> | undefined
+  let started = 0
+  let latest = 0
 
-  const read = async () => {
-    try {
-      const keys = await load()
-      assertKeys(keys)
-      held = keys
-    } catch (error) {
-      if (!held) throw error
-      await Promise.resolve(error)
-        .then(onError)
-        .catch(() => undefined)
-    }
+  const keepHeld = async (error: unknown) => {
     staleAt = Date.now() + every * 1000
-    return held
+    try {
+      await onError?.(error)
+    } catch {}
+  }
+
+  const read = async (turn: number) => {
+    const keys = await load()
+    assertKeys(keys)
+    // One given up on may still finish, and never over a later one: that would bring a removed key back.
+    if (turn < latest) return keys
+    latest = turn
+    held = keys
+    staleAt = Date.now() + every * 1000
+    return keys
   }
 
   const readOnce = () => {
-    reading ??= read().finally(() => {
-      reading = undefined
-    })
+    if (!reading) {
+      const current = read(++started).finally(() => {
+        if (reading === current) reading = undefined
+      })
+      reading = current
+    }
     return reading
   }
 
-  return { list: async () => (held && Date.now() < staleAt ? held : readOnce()) }
+  /** The keys read, or the ones held when that fails or hangs: a secrets manager that is down must not stop the provider. */
+  const readOrKeep = async (kept: ActiveKey[]) => {
+    const current = readOnce()
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const limit = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(new Error(`reading the signing keys took over ${READ_LIMIT_MS / 1000} seconds`)), READ_LIMIT_MS)
+    })
+    try {
+      return await Promise.race([current, limit])
+    } catch (error) {
+      // Reported by the first caller to see it; a read that hangs is dropped, so the next one starts afresh.
+      if (Date.now() >= staleAt) void keepHeld(error)
+      if (reading === current) reading = undefined
+      return held ?? kept
+    } finally {
+      clearTimeout(timer)
+    }
+  }
+
+  return {
+    async list() {
+      if (!held) return readOnce()
+      return Date.now() < staleAt ? held : readOrKeep(held)
+    }
+  }
 }
 
 export type ExternalKeyOptions = {

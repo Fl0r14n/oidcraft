@@ -94,6 +94,39 @@ describe('reloadingKeyStore', () => {
     expect(await store.list()).toEqual([rs256])
   })
 
+  test('a read that hangs is given up on, and the keys held stay in use', async () => {
+    setSystemTime(new Date())
+    const errors: unknown[] = []
+    let load = async (): Promise<ActiveKey[]> => [es256, rs256]
+    // A hook that never settles must not hold anyone up either.
+    const store = reloadingKeyStore(() => load(), {
+      onError(error) {
+        errors.push(error)
+        return new Promise(() => {})
+      }
+    })
+    await store.list()
+    let finish: (keys: ActiveKey[]) => void = () => {}
+    load = () =>
+      new Promise(resolve => {
+        finish = resolve
+      })
+    pass(61)
+    expect(await Promise.all([store.list(), store.list()])).toEqual([
+      [es256, rs256],
+      [es256, rs256]
+    ])
+    expect(errors).toHaveLength(1)
+
+    load = async () => [rs256]
+    pass(61)
+    expect(await store.list()).toEqual([rs256])
+    // The read given up on finishes last, with the key since removed.
+    finish([es256, rs256])
+    await Bun.sleep(0)
+    expect(await store.list()).toEqual([rs256])
+  })
+
   test('with nothing read yet a failure is the caller’s, and the next call tries again', async () => {
     let load = (): Promise<ActiveKey[]> => {
       throw new Error('down')

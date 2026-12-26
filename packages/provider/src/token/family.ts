@@ -61,13 +61,20 @@ export const startFamily = async (
 }
 
 /**
- * Ends a session and every sign-in bound to it, access tokens included; one with `offline_access` stays, and so does a device
- * or CIBA approval's, whose session is the approver's (FR-T6, FR-T7). The session goes first, so a sign-in racing this is caught
- * by `startFamily`.
+ * Every sign-in bound to a session, access tokens included; one with `offline_access` stays, and so does a device or CIBA
+ * approval's, whose session is the approver's (FR-T6, FR-T7).
  */
-export const destroySession = async (config: ResolvedConfig, session: Pick<Session, 'id' | 'accountId'>) => {
-  await config.adapter.sessions.destroy(session.id)
+export const endSignIns = async (config: ResolvedConfig, session: Pick<Session, 'id' | 'accountId'>) => {
   const families = (await config.adapter.artifacts.listBy('accountId', session.accountId, 'family')) as Stored<'family'>[]
   const bound = families.filter(({ payload }) => payload.sessionBound && payload.sessionId === session.id)
   await Promise.all(bound.map(family => revokeFamily(config, family)))
+}
+
+/**
+ * Ends a session after its sign-ins, so a failure leaves it there to end again. The caller runs `endSignIns` once more among
+ * its events: one that started meanwhile is found by that, or finds its session gone (`startFamily`).
+ */
+export const destroySession = async (config: ResolvedConfig, session: Pick<Session, 'id' | 'accountId'>) => {
+  await endSignIns(config, session)
+  await config.adapter.sessions.destroy(session.id)
 }

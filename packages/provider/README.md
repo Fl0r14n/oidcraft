@@ -512,7 +512,7 @@ const keys = staticKeyStore([
 Name a key by its id or ARN, never an alias: an alias moved to a new key signs with one the published
 set does not have, and oidcraft refuses to issue what its own public key does not verify. Each token
 is one call to the KMS, so a sign-in with an ID token and a JWT access token is two. While it is down
-sign-ins fail, but nothing is used up: a refresh works again once it is back.
+sign-ins fail, but nothing is used up, and signing out still works: a refresh works again once it is back.
 
 **Rotating**, in either: add the new key last, where it only verifies; once an hour or so has passed,
 and with it every cached copy of `/jwks`, move it first, where it signs; remove the old one when the

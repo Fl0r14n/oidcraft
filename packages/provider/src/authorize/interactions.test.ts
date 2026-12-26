@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import type { Client } from '../index'
 import { SESSION_COOKIE } from '../session/session'
-import { adapter, authorizeUrl, browserOf, build, go, ISSUER, loginAndConsent, provider, REDIRECT, useFlow } from '../test-flow'
+import { adapter, authorizeUrl, browserOf, build, drive, go, ISSUER, loginAndConsent, provider, REDIRECT, useFlow } from '../test-flow'
 
 useFlow()
 
@@ -313,5 +313,41 @@ describe('completeHere (FR-I9)', () => {
     for (const held of [browserOf(asked), null]) {
       await expect(provider.interactions.completeHere(confirm, { accountId: 'ada' }, held)).rejects.toMatchObject({ status: 403 })
     }
+  })
+})
+
+// FR-T7: the account is there when the answer is checked, and deleted before what the answer writes.
+describe('an account deleted while its owner is answering', () => {
+  /** The deletion runs whole, right before the one write that would outlive it. */
+  const deletedBefore = (write: 'session' | 'consent') => {
+    let gone = false
+    const remove = async () => {
+      gone = true
+      await on.management.accounts.destroy('ada')
+    }
+    const accounts = { ...adapter.accounts, find: async (id: string) => (gone ? undefined : adapter.accounts.find(id)) }
+    const sessions: typeof adapter.sessions = {
+      ...adapter.sessions,
+      async upsert(session) {
+        if (write === 'session') await remove()
+        await adapter.sessions.upsert(session)
+      }
+    }
+    const grants: typeof adapter.grants = {
+      ...adapter.grants,
+      async merge(grant) {
+        if (write === 'consent') await remove()
+        return adapter.grants.merge(grant)
+      }
+    }
+    const on = build({ adapter: { ...adapter, accounts, sessions, grants } })
+    drive(on)
+  }
+
+  test.each(['session', 'consent'] as const)('leaves no %s behind', async write => {
+    deletedBefore(write)
+    await expect(loginAndConsent()).rejects.toThrow('which the AccountStore does not find')
+    expect(await adapter.sessions.listForAccount('ada')).toEqual([])
+    expect(await adapter.grants.listForAccount('ada')).toEqual([])
   })
 })

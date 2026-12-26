@@ -32,6 +32,7 @@ import { endSessionEndpoint } from './session/end-session'
 import type { LogoutNotification } from './session/logout'
 import { readSession } from './session/session'
 import { tokenEndpoint } from './token/endpoint'
+import { endSignIns } from './token/family'
 
 export type Provider = {
   config: ResolvedConfig
@@ -81,7 +82,10 @@ const endSessionHandler: Handler = async (config, request) => {
   // From the resolved config, never module state: two providers in one process must not reach each other's callback (FR-A1).
   if (notifications.length) await guarded(config, request, () => config.onLogout?.(notifications))
   if (frontChannel.length) await guarded(config, request, () => config.onFrontChannelLogout?.(frontChannel))
-  if (ended) await guarded(config, request, () => config.onSessionEnd?.(ended, 'logout'))
+  if (ended) {
+    await guarded(config, request, () => endSignIns(config, ended))
+    await guarded(config, request, () => config.onSessionEnd?.(ended, 'logout'))
+  }
   return response
 }
 

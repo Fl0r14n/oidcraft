@@ -1,7 +1,7 @@
 import { audit } from '../audit'
 import type { ResolvedConfig } from '../config'
 import { settled } from '../hooks'
-import { destroySession } from '../token/family'
+import { destroySession, endSignIns } from '../token/family'
 import { logoutTokens } from './logout'
 
 export const sessionManagement = (config: ResolvedConfig) => ({
@@ -17,6 +17,7 @@ export const sessionManagement = (config: ResolvedConfig) => ({
     const notifications = await logoutTokens(config, session)
     await destroySession(config, session)
     await settled([
+      () => endSignIns(config, session),
       () => audit(config, 'session.destroy', { sessionId, accountId: session.accountId }),
       () => notifications.length && config.onLogout?.(notifications),
       () => config.onSessionEnd?.(session, 'management')

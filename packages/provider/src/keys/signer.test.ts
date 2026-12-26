@@ -61,6 +61,30 @@ describe('a key that signs elsewhere (FR-C10)', () => {
   })
 
   // A KMS pointed at the wrong key signs without complaint, and every client would then refuse the token.
+  test('a key written as a class keeps its own state', async () => {
+    class KmsKey {
+      kid = rs256.kid
+      alg = 'RS256'
+      publicJwk = rs256.publicJwk
+      calls = 0
+      async sign(data: Uint8Array) {
+        this.calls++
+        const key = await crypto.subtle.importKey(
+          'jwk',
+          rs256.privateJwk as JsonWebKey,
+          { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' },
+          false,
+          ['sign']
+        )
+        return new Uint8Array(await crypto.subtle.sign('RSASSA-PKCS1-v1_5', key, data as BufferSource))
+      }
+    }
+    const key = new KmsKey()
+    drive(build({ adapter: { ...adapter, keys: staticKeyStore([key]) } }))
+    expect((await redeemCode(await codeFrom())).status).toBe(200)
+    expect(key.calls).toBeGreaterThan(0)
+  })
+
   test('a signature the public key does not verify is an error, never a token', async () => {
     const { kms, errors } = await withKms()
     const code = await codeFrom()

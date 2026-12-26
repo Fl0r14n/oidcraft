@@ -121,6 +121,11 @@ in the `claims` parameter (FR-C22) refuses a login that reports less, but nothin
   - `ActiveKey` is a `LocalKey` or an `ExternalKey` (FR-C10): code that reads `privateJwk` off one checks for `sign` first.
   - Tokens are signed before what was presented is spent (NFR-D7): `accessTokenClaims` and `accounts.claims` now run
     before the consume, so also for a redemption that then loses a race.
+  - Reviewed 2026-12-26 before the release, six faults fixed: a store failing during a sign-out lost the notifications and could
+    not be retried; a sign-in completing while its account was deleted left a session or a consent; a KMS that was down kept
+    people signed in; a key read that hung stopped the provider; a key written as a class lost its `this`; and an index on a
+    key-value store was read an entry at a time. A sign-out now lists the account's sign-ins twice, before the session goes
+    and after. Left: an identity assertion redeemed while its account is deleted keeps its one access token.
   - Not tried against a real AWS KMS: the tests sign with WebCrypto and answer in DER, as KMS does.
 
 - **DPoP in the client packages (FR-L9): what the next release has to say, and what it leaves out.** Built 2026-12-26.

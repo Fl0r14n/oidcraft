@@ -3,6 +3,7 @@ import { constantTimeEquals, randomString } from '@oidcraft/core'
 import { storedId } from '../artifacts'
 import type { ResolvedConfig } from '../config'
 import { settled } from '../hooks'
+import { endSignIns } from '../token/family'
 import { isSecure, issuerCookie, parseCookies, serializeCookie } from './cookies'
 import { endSession } from './logout'
 
@@ -126,11 +127,13 @@ export const establishSession = async (config: ResolvedConfig, login: LoginInput
       return { session, cookie: cookieFor(config, current.id, secret) }
     }
   } else if (current) {
-    const { notifications, frontChannel } = await endSession(config, current)
+    const { notifications, frontChannel, failures } = await endSession(config, current)
     await settled([
+      () => endSignIns(config, current),
       () => notifications.length && config.onLogout?.(notifications),
       () => frontChannel.length && config.onFrontChannelLogout?.(frontChannel),
-      () => config.onSessionEnd?.(current, 'logout')
+      () => config.onSessionEnd?.(current, 'logout'),
+      () => failures.length && Promise.reject(failures[0])
     ])
   }
   return startSession(config, login)

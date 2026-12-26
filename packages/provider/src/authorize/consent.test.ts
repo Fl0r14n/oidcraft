@@ -5,7 +5,8 @@ import { recordConsent } from './consent'
 
 // FR-I4: two first consents for different scopes, at once, from two tabs.
 test('racing first consents end with every scope either consented to', async () => {
-  const adapter = await memoryAdapter()
+  const accounts = { find: async (accountId: string) => ({ accountId, claims: {} }), claims: async () => ({}) }
+  const adapter = await memoryAdapter({ accounts })
   const config = { adapter } as ResolvedConfig
   await Promise.all([recordConsent(config, 'ada', 'rp', ['openid', 'profile']), recordConsent(config, 'ada', 'rp', ['openid', 'email'])])
   const grants = await adapter.grants.listForAccount('ada')

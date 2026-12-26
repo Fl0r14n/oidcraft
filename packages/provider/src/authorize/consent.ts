@@ -3,12 +3,26 @@ import { randomString, sha256 } from '@oidcraft/core'
 import { base64url } from 'jose'
 import type { ResolvedConfig } from '../config'
 import { OAuthError } from '../errors'
+import { assertKnownAccount } from './account'
 import { heldClaims, individuallyRequested } from './claims'
 import type { AuthorizationDetail, AuthorizationRequest } from './request'
 
 /** FR-I4: one grant per account and client, which every consent adds to; the store merges atomically, so none is lost to another. */
-export const recordConsent = (config: ResolvedConfig, accountId: string, clientId: string, scopes: string[], claims: string[] = []) =>
-  config.adapter.grants.merge({ id: randomString(), accountId, clientId, scopes, claims, resources: {}, createdAt: Date.now() })
+export const recordConsent = async (
+  config: ResolvedConfig,
+  accountId: string,
+  clientId: string,
+  scopes: string[],
+  claims: string[] = []
+) => {
+  const { artifacts, grants } = config.adapter
+  const grant = await grants.merge({ id: randomString(), accountId, clientId, scopes, claims, resources: {}, createdAt: Date.now() })
+  await assertKnownAccount(config, accountId, async () => {
+    await grants.destroy(grant.id)
+    await artifacts.destroyBy('grantId', grant.id)
+  })
+  return grant
+}
 
 type Asked = Pick<AuthorizationRequest, 'scopes' | 'claims'>
 type Covering = Pick<Grant, 'scopes' | 'claims'> | undefined

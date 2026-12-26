@@ -139,12 +139,13 @@ of an algorithm signs, the rest only verify, so a rotation never invalidates liv
 A key may sign where it is kept, in a KMS or an HSM, and the provider then never holds its private
 half: it asks for the signature and refuses to issue one the key's own public half does not verify.
 A host whose keys change where it keeps them serves them through a store that reads them again, so
-a rotation, or the removal of a leaked key, needs no restart; a read that fails keeps the last keys
-and is reported.
+a rotation, or the removal of a leaked key, needs no restart; a read that fails, or hangs, keeps the
+last keys and is reported.
 
 **FR-C11 — Logout.** RP-initiated logout, front-channel logout and back-channel logout. Session
 Management 1.0's `check_session_iframe` is **not** implemented — third-party cookie blocking has
-made it non-functional in current browsers.
+made it non-functional in current browsers. A client whose logout token cannot be signed is reported,
+and never keeps the person signed in.
 
 Every session the provider ends, at the end-session endpoint or through the management API, is reported
 to the host's `onSessionEnd` with how it ended, for the host's own record of a sign-out. It is gone

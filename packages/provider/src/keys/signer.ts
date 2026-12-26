@@ -4,9 +4,10 @@ import type { ResolvedConfig } from '../config'
 import { defaultSigningAlg } from '../profile/fapi'
 import { signingKey } from './keys'
 
-const signElsewhere = async ({ kid, alg, publicJwk, sign }: ExternalKey, header: object, payload: object) => {
+const signElsewhere = async (key: ExternalKey, header: object, payload: object) => {
   const input = [header, payload].map(part => base64url.encode(JSON.stringify(part))).join('.')
-  const token = `${input}.${base64url.encode(await sign(new TextEncoder().encode(input)))}`
+  const { kid, alg, publicJwk } = key
+  const token = `${input}.${base64url.encode(await key.sign(new TextEncoder().encode(input)))}`
   // FR-C10: a KMS set to another key, padding or encoding answers happily, and every client would then refuse what it signed.
   await compactVerify(token, await importJWK(publicJwk as JWK, alg)).catch(cause => {
     throw new Error(`key ${kid} made a signature its own public key does not verify as ${alg}`, { cause })

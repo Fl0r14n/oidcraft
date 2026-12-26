@@ -89,7 +89,10 @@ export const endSessionEndpoint = async (
     return { response: asked, notifications: [], frontChannel: [] }
   }
 
-  const { notifications, frontChannel } = session ? await endSession(config, session) : { notifications: [], frontChannel: [] }
+  const { notifications, frontChannel, failures } = session
+    ? await endSession(config, session)
+    : { notifications: [], frontChannel: [], failures: [] }
+  for (const error of failures) await reportError(config, request, error)
 
   const headers = new Headers({
     'cache-control': 'no-store',
@@ -143,7 +146,7 @@ const askToConfirm = async (
   return new Response(null, { status: 303, headers })
 }
 
-/** Only a confirmed logout interaction for this very session ends it, and only once. */
+/** Only a confirmed logout interaction for this very session ends it, and only once, as the session is then gone. */
 const acceptConfirmation = async (config: ResolvedConfig, id: string, session: Session | undefined) => {
   const artifact = await readArtifact(config.adapter.artifacts, 'interaction', id)
   const payload = artifact?.payload
@@ -153,7 +156,6 @@ const acceptConfirmation = async (config: ResolvedConfig, id: string, session: S
       spec: 'OIDC RP-Initiated Logout 1.0 §2'
     })
   }
-  await config.adapter.artifacts.destroy('interaction', id)
   return payload
 }
 

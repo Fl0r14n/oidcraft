@@ -49,12 +49,12 @@ export const createArtifactStore = ({ records, pointers }: Access): ArtifactStor
 
     async listBy(key, id, kind) {
       const found: Artifact[] = []
-      for await (const entry of pointers.scan(`${INDEXES[key](id)}${kind}/`)) {
+      await pointers.forEach(`${INDEXES[key](id)}${kind}/`, async entry => {
         const artifact = await find(kind, entry.rest)
         // NFR-P1: an index entry outlives an artifact ended before its expiry, so the listing that finds it gone removes it.
         if (artifact) found.push(artifact)
         else await pointers.destroy(entry.key)
-      }
+      })
       return found
     },
 
@@ -78,11 +78,11 @@ export const createArtifactStore = ({ records, pointers }: Access): ArtifactStor
 
     // R-1: a registered client may delete itself (RFC 7592), so this reads one index, never every artifact (NFR-P1).
     async destroyBy(key, id) {
-      for await (const entry of pointers.scan(INDEXES[key](id))) {
+      await pointers.forEach(INDEXES[key](id), async entry => {
         const [kind, artifactId] = entry.rest.split('/')
         if (kind && artifactId) await records.destroy(artifactKey(kind, artifactId))
         await pointers.destroy(entry.key)
-      }
+      })
     }
   }
 }

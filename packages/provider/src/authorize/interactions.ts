@@ -5,7 +5,9 @@ import { OAuthError } from '../errors'
 import type { InteractionCompletion, InteractionRequest, InteractionResult } from '../interaction'
 import { type DeviceLogin, type InteractionPayload, readArtifact, type Stored, writeArtifact } from '../payloads'
 import { assertSameBrowser, isSameBrowser } from '../session/browser'
-import { establishSession } from '../session/session'
+import { establishSession, type LoginInput } from '../session/session'
+import { destroySession } from '../token/family'
+import { assertKnownAccount } from './account'
 import { essentialAcrUnmet, requestedAcrValues, subjectMismatch } from './authorization'
 import { individuallyRequested } from './claims'
 import { assertConsentCovers, detailsConsentId, recordConsent } from './consent'
@@ -20,14 +22,10 @@ const load = async (config: ResolvedConfig, id: string) => {
   return { artifact, payload: artifact.payload }
 }
 
-/** A session for an account the `AccountStore` cannot find would issue tokens for nobody (FR-I2). */
-const knownAccount = async (config: ResolvedConfig, accountId: string) => {
-  if (!(await config.adapter.accounts.find(accountId))) {
-    throw new OAuthError('invalid_request', {
-      description: `login names account ${accountId}, which the AccountStore does not find`,
-      spec: 'FR-I2'
-    })
-  }
+const signIn = async (config: ResolvedConfig, login: LoginInput, cookie: string | null) => {
+  const started = await establishSession(config, login, cookie)
+  await assertKnownAccount(config, login.accountId, () => destroySession(config, started.session))
+  return started
 }
 
 const extraParametersOf = (config: ResolvedConfig, raw: string) => {
@@ -117,7 +115,7 @@ const answer = async (
     const held = await config.adapter.grants.findByAccountAndClient(accountId, request.clientId)
     assertConsentCovers(config, request, held, outcome.consent)
   }
-  if (outcome.login) await knownAccount(config, outcome.login.accountId)
+  if (outcome.login) await assertKnownAccount(config, outcome.login.accountId)
   const requestedDetails = request.authorizationDetails
   if (outcome.consent && requestedDetails) {
     const approved = outcome.consent.authorizationDetails
@@ -157,7 +155,7 @@ const answer = async (
   let accountId = artifact.accountId
 
   if (outcome.login) {
-    const started = await establishSession(config, outcome.login, cookie)
+    const started = await signIn(config, outcome.login, cookie)
     setCookie = started.cookie
     accountId = started.session.accountId
   }
@@ -220,11 +218,11 @@ const completeDeviceLogin = async (
   if (!outcome.login) {
     throw new OAuthError('invalid_request', { description: 'a device sign-in is completed only by signing in', status: 400, spec: 'FR-I2' })
   }
-  await knownAccount(config, outcome.login.accountId)
+  await assertKnownAccount(config, outcome.login.accountId)
   if (!(await config.adapter.artifacts.consume('interaction', id))) {
     throw new OAuthError('invalid_request', { description: 'this interaction was already completed', status: 404, spec: 'FR-I2' })
   }
-  const started = await establishSession(config, outcome.login, cookie)
+  const started = await signIn(config, outcome.login, cookie)
   await config.adapter.artifacts.destroy('interaction', id)
   const url = new URL(`${config.issuer}${config.routes.deviceVerification}`)
   url.searchParams.set('user_code', device.userCode)

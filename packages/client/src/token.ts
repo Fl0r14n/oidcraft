@@ -13,6 +13,7 @@ import {
 } from '@oidcraft/core'
 import type { ConfigContext } from './config'
 import { type DpopContext, LOST_KEY, UNBOUND } from './dpop'
+import { answeredWithin, ELAPSED } from './patience'
 import { createStorageStore, readSlot, writeSlot } from './storage'
 import { watchStore } from './store'
 
@@ -30,23 +31,11 @@ const REFRESH_PATIENCE = 30_000
 /** setTimeout's ceiling, about 24.8 days; a later expiry is waited for in steps. */
 const LONGEST_TIMER = 2 ** 31 - 1
 
-const ELAPSED = Symbol('elapsed')
-
-// FR-L5: the refresh holds the cross-tab lock, so one that never answers must not hold it, and every tab waiting on it, forever.
-const answeredWithin = async <T>(ms: number, task: Promise<T>) => {
-  let timer: ReturnType<typeof setTimeout> | undefined
-  const elapsed = new Promise<typeof ELAPSED>(resolve => {
-    timer = setTimeout(() => resolve(ELAPSED), ms)
-  })
-  try {
-    return await Promise.race([task, elapsed])
-  } finally {
-    clearTimeout(timer)
-  }
-}
-
+// FR-L5: the refresh holds the cross-tab lock, so whatever it waits on is waited on for so long and no longer.
 /** How long the refresh lock waits on an answer before giving up on it; the caller stops waiting long before. */
 const LOCK_CEILING = 5 * 60_000
+
+const UNREADABLE = Symbol('unreadable')
 
 export interface TokenState {
   type: OAuthType | undefined
@@ -123,6 +112,13 @@ export const createToken = (
     return run
   }
 
+  /** The key a refresh proves: the session's own, or a new one for a plain session to move to. */
+  const signerToRefresh = async (t: OAuthToken) => {
+    if (!t.dpop_jkt) return t.refresh_token ? dpop.signerFor(t) : undefined
+    // FR-L9: a key store that failed has not lost the key, so the session waits for the next attempt.
+    return dpop.findSigner(t.dpop_jkt).catch((): typeof UNREADABLE => UNREADABLE)
+  }
+
   const refreshWith = async (t: OAuthToken, signer: DpopSigner | undefined) => {
     const refreshed = await functions.refresh(t, dpop.withSigner(signer))
     // The proof was refused, not the token: a nonce that keeps changing is an outage, not the session's end.
@@ -145,7 +141,8 @@ export const createToken = (
         const t = token()
         if (!isExpiringToken(t)) return
         if ((await answeredWithin(REFRESH_PATIENCE, autoconfigOauth())) === ELAPSED) return
-        const signer = t.dpop_jkt ? await dpop.signerFor(t.dpop_jkt) : t.refresh_token ? await dpop.newSigner(t) : undefined
+        const signer = await signerToRefresh(t)
+        if (signer === UNREADABLE) return
         if (t.dpop_jkt && !signer) {
           if (storageKey() === key) setToken(LOST_KEY)
           return

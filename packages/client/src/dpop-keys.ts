@@ -1,8 +1,12 @@
 import type { Created, DpopKeys } from '@oidcraft/core'
+import { answeredWithin, ELAPSED } from './patience'
 
 // IndexedDB, because `localStorage` holds only text: a key kept there would have to be extractable (FR-L9).
 const DATABASE = 'oidcraft'
 const STORE = 'dpop-keys'
+
+// FR-L5: a refresh reads its key under the lock every tab waits on, and a request IndexedDB never answers must not hold it.
+const PATIENCE = 5_000
 
 /** A key as this origin keeps it, with the storage key of the session it was made for. */
 export type DpopKeyRecord = Created & { jkt: string; storageKey: string; keys: DpopKeys }
@@ -21,7 +25,7 @@ const open = () => {
   return settled(request)
 }
 
-const within = async <T>(mode: IDBTransactionMode, run: (store: IDBObjectStore) => IDBRequest<T>) => {
+const transact = async <T>(mode: IDBTransactionMode, run: (store: IDBObjectStore) => IDBRequest<T>) => {
   const database = await open()
   try {
     const transaction = database.transaction(STORE, mode)
@@ -36,15 +40,20 @@ const within = async <T>(mode: IDBTransactionMode, run: (store: IDBObjectStore) 
   }
 }
 
-export const createDpopKey = async (record: DpopKeyRecord) => {
-  await within('readwrite', store => store.add(record))
+const within = async <T>(mode: IDBTransactionMode, run: (store: IDBObjectStore) => IDBRequest<T>) => {
+  const answer = await answeredWithin(PATIENCE, transact(mode, run))
+  if (answer === ELAPSED) throw new Error('IndexedDB did not answer')
+  return answer as T
 }
 
-export const findDpopKey = async (jkt: string) => ((await within('readonly', store => store.get(jkt))) as DpopKeyRecord | undefined)?.keys
-
-export const listDpopKeys = (storageKey: string): Promise<DpopKeyRecord[]> =>
-  within('readonly', store => store.index('storageKey').getAll(storageKey))
-
-export const destroyDpopKey = async (jkt: string) => {
-  await within('readwrite', store => store.delete(jkt))
+/** Every call rejects when the browser's storage fails, which says nothing about whether a key is there. */
+export const dpopKeys = {
+  find: (jkt: string) => within<DpopKeyRecord | undefined>('readonly', store => store.get(jkt)),
+  listByStorageKey: (storageKey: string) => within<DpopKeyRecord[]>('readonly', store => store.index('storageKey').getAll(storageKey)),
+  upsert: async (record: DpopKeyRecord) => {
+    await within('readwrite', store => store.put(record))
+  },
+  destroy: async (jkt: string) => {
+    await within('readwrite', store => store.delete(jkt))
+  }
 }

@@ -1,12 +1,12 @@
 import { DPOP_RETRIES, type DpopAnswer, type OAuthFetch } from '@oidcraft/core'
 import type { ConfigContext } from './config'
-import { type DpopContext, LOST_KEY } from './dpop'
+import { type DpopContext, LOST_KEY, proofRefusalOf } from './dpop'
 import type { TokenContext } from './token'
 
 export const createFetch = (
   { isPathIgnored, isResourceUrl }: Pick<ConfigContext, 'isPathIgnored' | 'isResourceUrl'>,
   { token, setToken, accessToken, checkToken }: Pick<TokenContext, 'token' | 'setToken' | 'accessToken' | 'checkToken'>,
-  dpop: Pick<DpopContext, 'signerFor' | 'needsNewProof'>
+  dpop: Pick<DpopContext, 'findSigner' | 'needsNewProof'>
 ) => {
   const carriesToken = (url?: string) => !isPathIgnored(url) && isResourceUrl(url)
 
@@ -14,23 +14,20 @@ export const createFetch = (
   const authHeaders = async (url?: string, method = 'GET'): Promise<Record<string, string>> => {
     if (!carriesToken(url)) return {}
     await checkToken()
-    const authorization = accessToken()
-    if (!authorization) return {}
+    // Read together: a sign-out or another tab's refresh may land while the key is looked up.
     const { dpop_jkt, access_token } = token()
-    if (!dpop_jkt) return { Authorization: authorization }
-    const signer = await dpop.signerFor(dpop_jkt)
-    if (!signer) {
-      if (token().dpop_jkt === dpop_jkt) setToken(LOST_KEY)
-      return {}
-    }
+    const authorization = accessToken()
+    const signer = dpop_jkt ? await dpop.findSigner(dpop_jkt) : undefined
+    if (dpop_jkt && !signer && token().dpop_jkt === dpop_jkt) setToken(LOST_KEY)
+    if (!authorization || (dpop_jkt && !signer)) return {}
+    if (!signer) return { Authorization: authorization }
     return { Authorization: authorization, DPoP: await signer.proof({ method, url: url ?? '', accessToken: access_token }) }
   }
 
-  // FR-L9: such a 401 refused the proof and not the token, so the request is sent again and the session stands.
-  const needsNewProof = (url: string | undefined, answer: DpopAnswer) =>
-    carriesToken(url) && !!token().dpop_jkt && dpop.needsNewProof(url, answer)
+  /** Whether the request is worth sending again, with new headers: its proof was refused for a nonce or for the clock (FR-L9). */
+  const needsNewProof = (url: string | undefined, answer: DpopAnswer) => carriesToken(url) && dpop.needsNewProof(url, answer)
 
-  const send = async (input: string | URL | Request, init: RequestInit | undefined, url: string) => {
+  const headersFor = async (input: string | URL | Request, init: RequestInit | undefined, url: string) => {
     const method = init?.method ?? (input instanceof Request ? input.method : 'GET')
     // FR-L6: a Request's own headers are its call's, and passing new ones in `init` would replace them all.
     const headers = new Headers(init?.headers ?? (input instanceof Request ? input.headers : undefined))
@@ -43,38 +40,46 @@ export const createFetch = (
     if (!headers.has('Accept')) {
       headers.set('Accept', 'application/json')
     }
-    return fetch(input, { ...init, headers })
+    return { method, headers, proof: headers.get('DPoP') ?? undefined }
   }
 
   const oauthFetch: OAuthFetch = async (input, init) => {
-    const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url
-    // A stream is spent once sent: its request is answered as it was, and the next one carries what this one learnt.
-    const repeatable = !(init?.body instanceof ReadableStream)
+    let target = input
     for (let attempt = 0; ; attempt++) {
-      const again = attempt < DPOP_RETRIES && repeatable
-      // Cloned while its body is unread, and only where the token has a proof that could be refused.
-      const next = again && input instanceof Request && token().dpop_jkt ? input.clone() : input
-      const response = await send(input, init, url)
-      const body =
-        response.status === 401
-          ? await response
-              .clone()
-              .json()
-              .catch(() => undefined)
-          : undefined
-      if (needsNewProof(url, { status: response.status, headers: response.headers, body })) {
-        if (!again) return response
-        input = next
-        continue
+      const url = typeof target === 'string' ? target : target instanceof URL ? target.toString() : target.url
+      const { method, headers, proof } = await headersFor(target, init, url)
+      // Cloned while its body is unread. A stream in `init` cannot be, so its answer is final, and the next request does better.
+      const again = attempt < DPOP_RETRIES && !!proof && !(init?.body instanceof ReadableStream)
+      const unread = again && target instanceof Request ? target.clone() : target
+      const response = await fetch(target, { ...init, headers })
+      if (response.status !== 401) {
+        needsNewProof(url, { status: response.status, headers: response.headers, proof })
+        return response
       }
-      if (response.status === 401) onUnauthorized(url, body)
-      return response
+      const body = await response
+        .clone()
+        .json()
+        .catch(() => undefined)
+      const renewable = needsNewProof(url, { status: response.status, headers: response.headers, body, proof })
+      // A redirect carries the proof on to a URL it does not name, so where it led is asked directly.
+      const redirected = response.redirected && /^(get|head)$/i.test(method) && carriesToken(response.url)
+      if (again && redirected && proofRefusalOf({ headers: response.headers, body })) {
+        target = unread instanceof Request ? new Request(response.url, unread) : response.url
+      } else if (again && renewable) {
+        target = unread
+      } else {
+        onUnauthorized(url, body, response.headers)
+        return response
+      }
     }
   }
 
   // FR-L6: a 401 from where the token went ends it; only the body's error fields become the token state.
-  const onUnauthorized = (url: string | undefined, body: unknown) => {
+  // FR-L9: one that refused the proof said nothing of the token, and an ended session keeps the reason it ended for.
+  const onUnauthorized = (url: string | undefined, body: unknown, headers?: DpopAnswer['headers']) => {
     if (!carriesToken(url)) return
+    const { dpop_jkt, access_token, error: ended } = token()
+    if ((dpop_jkt && proofRefusalOf({ headers, body })) || (ended && !access_token)) return
     const { error, error_description } = (typeof body === 'object' && body ? body : {}) as Record<string, unknown>
     setToken({
       ...(typeof error === 'string' && { error }),

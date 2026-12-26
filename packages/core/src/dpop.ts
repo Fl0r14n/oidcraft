@@ -15,8 +15,13 @@ export type DpopProofRequest = {
   accessToken?: string | undefined
 }
 
-/** What an answer says about the next proof, from whichever HTTP client read it. */
-export type DpopAnswer = { status: number; headers: { get: (name: string) => unknown }; body?: unknown }
+/** An answer as whichever HTTP client read it, with the proof its request carried: a refusal is judged against that one. */
+export type DpopAnswer = {
+  status: number
+  headers: { get: (name: string) => unknown }
+  body?: unknown
+  proof: string | undefined
+}
 
 /** Signs one key's proofs. Whoever builds it holds the key, the nonces and the clock, which the core does not (FR-L1). */
 export type DpopSigner = {
@@ -31,7 +36,7 @@ export type DpopSigner = {
 export const DPOP_RETRIES = 2
 
 /** A key pair whose private half no script can read out (FR-L9). */
-export const generateDpopKeys = (): Promise<DpopKeys> => generateKeyPair(DPOP_ALG, { extractable: false })
+export const generateDpopKeys = () => generateKeyPair(DPOP_ALG, { extractable: false })
 
 export const dpopThumbprint = async (keys: DpopKeys) => calculateJwkThumbprint(await exportJWK(keys.publicKey))
 

@@ -122,6 +122,14 @@ const replay = {
 }
 ```
 
+A proof is good for 60 seconds from when the browser made it, which is before it sends the body. Behind a proxy
+that collects a whole upload before passing it on, a slow one arrives with a proof already too old. Give the
+routes that take uploads longer: `checkTokenBinding(request, payload, { replay, maxAge: 600 })`.
+
+**Choose `maxAge` by method and route, never by whether there is a body, its size or a header.** The proof names
+the method and URL and nothing else, and `replay` remembers it for the `maxAge` it was first checked with. Were a
+body to make it longer, a proof first used without one would be forgotten after a minute and accepted again with one.
+
 The values are plain so that any framework's request will do: under Express or Fastify they are `req.method`,
 `req.headers.authorization` and `req.headers.dpop`. An introspection answer does in place of a JWT's claims. A
 token bound to a client certificate is refused, since this does not check one.

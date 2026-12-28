@@ -773,7 +773,9 @@ verified token's `cnf`. A token bound by DPoP is accepted only under the DPoP sc
 for this method, URL and token, signed by its key (RFC 9449 §7.1) and never seen before; the store that
 remembers proofs is the host's to supply, because one kept in a process is no replay check for two. A token
 bound any other way is refused, not taken for a plain one, and a plain one is accepted as a Bearer. The URL
-is what the client called, which the host states (NFR-S6). The provider checks proofs by the same code.
+is what the client called, which the host states (NFR-S6). A proof is fresh for 60 seconds unless the host says
+longer (`maxAge`), for a route whose bodies a proxy collects first, and it is remembered for as long as it is
+fresh. The host chooses by method and route, which the proof names, and by nothing else the sender picks. The provider checks proofs by the same code, at 60 seconds.
 
 ## 11. Non-functional
 

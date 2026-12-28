@@ -16,6 +16,12 @@ export type TokenBindingOptions = {
   /** Shared by every instance of the API, or a captured proof works once at each (RFC 9449 §11.1). */
   replay: ProofReplay
   algorithms?: string[] | undefined
+  /**
+   * Seconds a proof may be old, 60 by default. More for a route whose bodies a proxy collects before passing them on: the proof was made
+   * before the upload began. Chosen by method and route alone, which the proof names: `replay` keeps a proof for the `maxAge` it was first
+   * checked with, so one chosen by a body or a header lets the sender have a longer one the second time, and use the proof twice.
+   */
+  maxAge?: number | undefined
 }
 
 export type TokenBindingCheck =
@@ -48,7 +54,7 @@ const refused = (reason: 'invalid_token' | 'invalid_dpop_proof', description: st
 export const checkTokenBinding = async (
   request: ResourceRequest,
   claims: BindingClaims,
-  { replay, algorithms }: TokenBindingOptions
+  { replay, algorithms, maxAge }: TokenBindingOptions
 ): Promise<TokenBindingCheck> => {
   const presented = accessTokenOf(request.authorization)
   if (!presented) return refused('invalid_token', 'no access token was presented')
@@ -71,7 +77,7 @@ export const checkTokenBinding = async (
 
   try {
     const { method, url, dpop } = request
-    const proof = await verifyDpopJwt(dpop, { method, url, accessToken: presented.token, jkt, algorithms })
+    const proof = await verifyDpopJwt(dpop, { method, url, accessToken: presented.token, jkt, algorithms, maxAge })
     // NFR-S5: claimed last, so a proof refused for something else spends nothing.
     if (await replay.claim('dpop', proof.jti, proof.claimFor)) return { ok: true, jkt }
     return refused('invalid_dpop_proof', 'this DPoP proof has already been used')

@@ -4,7 +4,7 @@ import { accessTokenHash } from './dpop'
 /** Every algorithm a proof or a client's own JWT may be signed with; never symmetric or `none` (RFC 9449 §4.2, RFC 9101 §8.2). */
 export const ASYMMETRIC_ALGS = ['ES256', 'ES384', 'ES512', 'PS256', 'PS384', 'PS512', 'RS256', 'RS384', 'RS512', 'EdDSA']
 
-/** How old, in seconds, a proof may be. */
+/** How old, in seconds, a proof may be, unless `maxAge` says otherwise. */
 export const DPOP_MAX_AGE = 60
 /** How far, in seconds, a proof may be dated ahead of this clock. */
 export const DPOP_FUTURE_SKEW = 5
@@ -34,6 +34,8 @@ export type DpopExpectations = {
   algorithms?: string[] | undefined
   /** Seconds a proof may be dated ahead of this clock. */
   futureSkew?: number | undefined
+  /** Seconds a proof may be old. */
+  maxAge?: number | undefined
 }
 
 /** §4.3: the query and fragment are ignored, and scheme and host compare as URLs do, case-insensitively. */
@@ -56,7 +58,7 @@ const headerFrom = (proof: string) => {
  * without that, a captured proof works again for as long as it is fresh.
  */
 export const verifyDpopJwt = async (proof: HeaderValue, expected: DpopExpectations) => {
-  const { algorithms = ASYMMETRIC_ALGS, futureSkew = DPOP_FUTURE_SKEW } = expected
+  const { algorithms = ASYMMETRIC_ALGS, futureSkew = DPOP_FUTURE_SKEW, maxAge = DPOP_MAX_AGE } = expected
   const presented = Array.isArray(proof) ? proof.join(',') : proof
   if (!presented) throw new DpopProofError('no DPoP proof was presented')
   if (presented.includes(',')) throw new DpopProofError('more than one DPoP proof was presented')
@@ -84,7 +86,8 @@ export const verifyDpopJwt = async (proof: HeaderValue, expected: DpopExpectatio
 
   if (typeof payload.iat !== 'number') throw new DpopProofError('the DPoP proof has no iat')
   const age = Math.floor(Date.now() / 1000) - payload.iat
-  if (age > DPOP_MAX_AGE || age < -futureSkew) throw new DpopProofError('the DPoP proof is too old or not yet valid')
+  // Asked as what is fresh, so a `maxAge` that is no number accepts nothing.
+  if (!(age <= maxAge && age >= -futureSkew)) throw new DpopProofError('the DPoP proof is too old or not yet valid')
 
   const { jti, nonce } = payload
   if (typeof jti !== 'string' || !jti) throw new DpopProofError('the DPoP proof has no jti')
@@ -98,5 +101,5 @@ export const verifyDpopJwt = async (proof: HeaderValue, expected: DpopExpectatio
     throw new DpopProofError('this access token is bound to a different key', 'RFC 9449 §7.1')
   }
   // `iat` and the age are whole seconds, so a proof lives up to one second past their sum.
-  return { jkt, jti, nonce: typeof nonce === 'string' ? nonce : undefined, claimFor: DPOP_MAX_AGE + futureSkew + 1 }
+  return { jkt, jti, nonce: typeof nonce === 'string' ? nonce : undefined, claimFor: maxAge + futureSkew + 1 }
 }

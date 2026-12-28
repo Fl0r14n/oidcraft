@@ -88,6 +88,24 @@ describe('checkTokenBinding (FR-L10)', () => {
     }
   })
 
+  test('takes an older proof where `maxAge` allows it, and claims it for as long', async () => {
+    const aged = async (seconds: number, maxAge: number) =>
+      checkTokenBinding(await request({ now: Date.now() - seconds * 1000 }), { cnf: { jkt } }, { replay, maxAge })
+
+    expect(await aged(300, 600)).toEqual({ ok: true, jkt })
+    expect(claimed.map(([, seconds]) => seconds)).toEqual([606])
+    expect(await aged(610, 600)).toMatchObject({ reason: 'invalid_dpop_proof' })
+    expect(await aged(30, 10)).toMatchObject({ reason: 'invalid_dpop_proof' })
+    expect(await aged(0, Number.NaN)).toMatchObject({ reason: 'invalid_dpop_proof' })
+  })
+
+  test('refuses a proof used before under a longer `maxAge` too', async () => {
+    const once = await request({ now: Date.now() - 300_000 })
+    const options = { replay, maxAge: 600 }
+    expect((await checkTokenBinding(once, { cnf: { jkt } }, options)).ok).toBe(true)
+    expect(await checkTokenBinding(once, { cnf: { jkt } }, options)).toMatchObject({ reason: 'invalid_dpop_proof' })
+  })
+
   test('refuses what it cannot check: a certificate binding, alone or beside a key, or a `cnf` it does not know', async () => {
     for (const cnf of [{ 'x5t#S256': 'thumb' }, { jkt, 'x5t#S256': 'thumb' }, {}, null, 'jkt', { jkt: 1 }]) {
       expect(await check({}, { cnf })).toMatchObject({ ok: false, reason: 'invalid_token' })

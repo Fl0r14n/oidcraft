@@ -1,5 +1,5 @@
 import { afterAll, beforeEach, expect, test } from 'bun:test'
-import type { OAuth } from '@oidcraft/vue'
+import { createOAuth, type OAuth } from '@oidcraft/vue'
 import axios, { type AxiosAdapter, AxiosHeaders } from 'axios'
 import { axiosInterceptors, createAxiosClient } from './index'
 
@@ -9,6 +9,7 @@ let answer: (count: number) => Response
 let asked: Array<[string | undefined, string | undefined]>
 let answered: Array<[string | undefined, number]>
 let ended: number
+let replaced: boolean
 
 const server = Bun.serve({
   port: 0,
@@ -25,6 +26,10 @@ const oauth = {
   authHeaders: async (url?: string, method?: string) => {
     asked.push([url, method?.toUpperCase()])
     return { Authorization: 'DPoP at', DPoP: `proof-${asked.length}` }
+  },
+  repeatHeadersFor: async (first, url, method) => {
+    expect(first.DPoP).toBeTruthy()
+    return replaced ? undefined : oauth.authHeaders(url, method)
   },
   needsNewProof: (url, { status, headers, proof }) => {
     answered.push([url, status])
@@ -43,6 +48,7 @@ beforeEach(() => {
   asked = []
   answered = []
   ended = 0
+  replaced = false
 })
 
 test('a refused proof is made again and the request repeated as it was (FR-L9)', async () => {
@@ -146,4 +152,50 @@ test('a GET is repeated at the URL its redirect led to, anything else where it w
   sent.length = 0
   await client.post('/items', {})
   expect(sent).toEqual(['https://api.example.com/items', 'https://api.example.com/items'])
+})
+
+test('a refused proof is not made again for whoever signed in meanwhile (FR-L6)', async () => {
+  answer = () => {
+    replaced = true
+    return refusal()
+  }
+  await expect(http().post('/orders', { a: 1 })).rejects.toMatchObject({ response: { status: 401 } })
+  expect(seen.map(({ proof }) => proof)).toEqual(['proof-1'])
+})
+
+test('a request its host sends again is held to the session it then carries, not to its first (FR-L6)', async () => {
+  const firsts: Array<string | undefined> = []
+  const watched = {
+    ...oauth,
+    repeatHeadersFor: async (first: Record<string, string>) => {
+      firsts.push(first.DPoP)
+      return undefined
+    }
+  } as OAuth
+  answer = refusal
+  const client = createAxiosClient(watched, { baseURL: `http://localhost:${server.port}`, adapter: 'fetch' })
+  const failure = await client.get('/orders').catch(error => error)
+  await client.request(failure.config).catch(() => undefined)
+  expect(firsts).toEqual(['proof-1', 'proof-2'])
+})
+
+test('a late 401 leaves a session refreshed meanwhile, and one about its own token ends it (FR-L6)', async () => {
+  const origin = `http://localhost:${server.port}`
+  const instance = createOAuth({ resourceOrigins: [origin], storageKey: 'late' })
+  const client = createAxiosClient(instance, { baseURL: origin, adapter: 'fetch' })
+  try {
+    instance.token.value = { access_token: 'old', token_type: 'Bearer' }
+    answer = () => {
+      if (seen.length === 1) instance.token.value = { access_token: 'fresh', token_type: 'Bearer' }
+      return Response.json({ error: 'invalid_token' }, { status: 401 })
+    }
+    await expect(client.post('/upload', 'file')).rejects.toMatchObject({ response: { status: 401 } })
+    expect(instance.token.value.access_token).toBe('fresh')
+
+    await expect(client.get('/orders')).rejects.toMatchObject({ response: { status: 401 } })
+    expect(seen.map(({ authorization }) => authorization)).toEqual(['Bearer old', 'Bearer fresh'])
+    expect(instance.token.value).toEqual({ error: 'invalid_token' })
+  } finally {
+    instance.dispose()
+  }
 })

@@ -189,6 +189,25 @@ describe('a request carrying a bound token', () => {
     expect(await oauth.authHeaders('https://evil.example/a')).toEqual({})
   })
 
+  it('gives headers to repeat a request with only in the session it was first sent for (FR-L6)', async () => {
+    const oauth = instance()
+    await boundSession(oauth, { id_token: idToken({ sub: 'ada' }) })
+    const first = await oauth.authHeaders(`${origin}/a`, 'PUT')
+
+    oauth.setToken({ ...oauth.token(), access_token: 'fresh' })
+    const again = await oauth.repeatHeadersFor(first, `${origin}/b`, 'PUT')
+    expect(again?.Authorization).toBe('DPoP fresh')
+    expect(decodeJwt(again?.DPoP ?? '')).toMatchObject({ htm: 'PUT', htu: `${origin}/b` })
+    expect(await oauth.repeatHeadersFor({ ...first }, `${origin}/b`)).toBeUndefined()
+
+    await boundSession(oauth, { access_token: 'hers', id_token: idToken({ sub: 'grace' }) })
+    expect(await oauth.repeatHeadersFor(first, `${origin}/b`, 'PUT')).toBeUndefined()
+
+    oauth.setToken({})
+    expect(await oauth.repeatHeadersFor(first, `${origin}/b`, 'PUT')).toBeUndefined()
+    expect(await oauth.repeatHeadersFor(await oauth.authHeaders(`${origin}/b`), `${origin}/b`)).toBeUndefined()
+  })
+
   it('answers a nonce by sending the request again, body and all, and keeps the session', async () => {
     const oauth = instance()
     await boundSession(oauth)

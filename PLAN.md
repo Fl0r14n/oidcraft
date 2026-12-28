@@ -97,9 +97,10 @@ in the `claims` parameter (FR-C22) refuses a login that reports less, but nothin
   - An identity assertion redeemed while its account is deleted keeps its one access token until it expires (FR-T7).
   - Signing in a KMS is not tried against a real AWS KMS: the tests sign with WebCrypto and answer in DER, as KMS does.
 
-- **The axios clients of `vue` and `react` still do what `oauth.fetch` stopped doing in `client` 0.6.1 (FR-L6).** A request
-  whose proof was refused is sent again with whatever session is stored by then, another person's included, and a late
-  401 ends a session refreshed meanwhile. They need the client's same-session check, and to pass `sent` to `onUnauthorized`.
+- **The axios clients of `vue` and `react` keep to one session (FR-L6), not released.** Done 2026-12-28: a refused proof is
+  repeated with `repeatHeadersFor`, new in `client`, and a late 401 names the token it is about. The next `vue` and `react`
+  need a `client` that has it, so it is released first, and not from `bf9cf9e`, which has not. Unlike `oauth.fetch`,
+  they do not refresh and repeat a request whose token lapsed on the way.
 - **DPoP in the client packages (FR-L9): what its release says, and what it leaves out.** Released 2026-12-26.
   - An app that leaves `dpop` out follows its provider. Where discovery publishes DPoP, updating the client binds tokens,
     sessions already open included, at their next refresh; an API that knows only `Bearer` answers 401 and signs its users

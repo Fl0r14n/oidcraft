@@ -69,6 +69,7 @@ export const createOAuth = (cfg?: OAuthConfig) => {
     jwt,
     fetch: fetchContext.oauthFetch,
     authHeaders: fetchContext.authHeaders,
+    repeatHeadersFor: fetchContext.repeatHeadersFor,
     onUnauthorized: fetchContext.onUnauthorized,
     needsNewProof: fetchContext.needsNewProof
   }

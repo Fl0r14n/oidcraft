@@ -47,8 +47,24 @@ export const createFetch = (
     return { headers: { Authorization: authorization, DPoP }, session }
   }
 
+  const sessions = new WeakMap<Record<string, string>, Session>()
+
   /** `method` is part of what a DPoP proof covers, so a request other than a GET names its own (FR-L9). */
-  const authHeaders = async (url?: string, method = 'GET') => (await authorize(url, method)).headers
+  const authHeaders = async (url?: string, method = 'GET') => {
+    const { headers, session } = await authorize(url, method)
+    if (session) sessions.set(headers, session)
+    return headers
+  }
+
+  /**
+   * The headers to send a request again with, `first` being the very object `authHeaders` answered for its first attempt; `undefined`
+   * where that session is no longer the one here, and the request must not be repeated (FR-L6).
+   */
+  const repeatHeadersFor = async (first: Record<string, string>, url?: string, method = 'GET') => {
+    const { headers, session } = await authorize(url, method)
+    const sent = sessions.get(first)
+    return sent && session && isSameSession(sent, session) ? headers : undefined
+  }
 
   /** FR-L6: a request may outlast its token, as a slow upload does; whether the session it was sent for goes on with another. */
   const isRenewed = async (sent: Session) => {
@@ -141,7 +157,7 @@ export const createFetch = (
     })
   }
 
-  return { authHeaders, oauthFetch, onUnauthorized, needsNewProof }
+  return { authHeaders, repeatHeadersFor, oauthFetch, onUnauthorized, needsNewProof }
 }
 
 export type FetchContext = ReturnType<typeof createFetch>

@@ -33,8 +33,9 @@ a 401 through `onUnauthorized(url, body, headers, sent)`, which applies the same
 
 A slow upload may be answered 401 because its token expired on the way. `oauth.fetch` then refreshes and sends it
 again, once, unless its body can be read only once (a stream, or a `Request` that carries one without DPoP) or someone
-else has signed in meanwhile, and a session that has a new token by then keeps it. An HTTP client of your own gets the second half by passing the `Authorization` header it sent
-as `sent`; the axios interceptors do not pass it yet.
+else has signed in meanwhile, and a session that has a new token by then keeps it. The axios clients do the second
+half only: the 401 reaches the caller and the session stays. An HTTP client of your own does as they do by passing
+the `Authorization` header it sent as `sent`.
 
 ## Tokens bound to this browser (DPoP)
 
@@ -65,10 +66,13 @@ Turning it on signs nobody out when done in this order:
 for a wrong clock or, on a GET, for a redirect; with axios older than 1.5 that refusal reaches the caller
 instead. No refused proof ends the session.
 
-An HTTP client of your own takes its headers from `authHeaders(url, method)`, anew for every request. On a
+An HTTP client of your own takes its headers from `authHeaders(url, method)`, anew for every request, and keeps the
+object it answered. On a
 401 it asks `needsNewProof(url, { status, headers, body, proof })` first, `url` being where the answer came
-from after any redirect and `proof` the `DPoP` header that was sent: when it answers `true`, send the request
-there again instead of calling `onUnauthorized`. `accessToken` alone is no longer enough to call an API.
+from after any redirect and `proof` the `DPoP` header that was sent. When it answers `true`, send the request there
+again with the headers of `repeatHeadersFor(first, url, method)`, `first` being that object from the first attempt,
+instead of calling `onUnauthorized`. Where that answers `undefined`, someone else has signed in or the session is over:
+do not repeat it. `accessToken` alone is no longer enough to call an API.
 
 The key belongs to one sign-in. Sites sharing an origin under different `storageKey`s each have their own,
 and signing out of one leaves the others' alone. A browser that loses the key, but not the token, ends the

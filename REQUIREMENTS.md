@@ -743,8 +743,8 @@ application renders why it was signed out from the same place it reads the token
 the body is kept, and a body that is not a JSON object leaves an empty token. A `401` from anywhere
 else is not about this token and changes nothing. Nor does one about a token the session has replaced:
 a slow upload may be answered after its token expired. The instance's `fetch` refreshes a token that has
-expired by then and sends the request again, once, where its body can be read again. It repeats no request,
-for this or for a refused proof, but in the session it was first sent for: under the same storage key, with
+expired by then and sends the request again, once, where its body can be read again. Neither it nor an axios
+client repeats a request, for this or for a refused proof, but in the session it was first sent for: under the same storage key, with
 the same token or key, or an ID token of the same `iss` and `sub`. Never under another person's token.
 
 **FR-L7** — No module-level instance. Every binding resolves its instance through its framework's

@@ -47,6 +47,11 @@ missing provider is a wiring mistake, and guessing cannot be done correctly unde
 | `@oidcraft/react/axios`     | the optional axios interceptors. The only entry importing axios, which is what keeps it optional. |
 | `@oidcraft/react/component` | the optional MUI login component. Keeps `@mui` out of an app that only wants hooks.               |
 
+The axios client refreshes the token before a request, and once more where it expired on the way, as a slow
+upload's may: the request is then sent again, once, in the same person's session. Attaching `createAxiosInterceptors`
+to an axios instance of your own, attach its response interceptor **before** yours. One that comes before it,
+such as `response => response.data`, does not see the answer to a request sent again.
+
 `verify-entries.ts` asserts all four claims after every build, because each one fails silently
 otherwise: a leaked peer only surfaces for a consumer who never installed it, a missing `'use client'`
 only breaks in an app with server components, and a satellite entry that inlined the core instead of

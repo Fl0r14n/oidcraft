@@ -1,6 +1,8 @@
-import { afterAll, beforeEach, expect, test } from 'bun:test'
+import { afterAll, afterEach, beforeEach, describe, expect, test } from 'bun:test'
+import { Readable } from 'node:stream'
+import type { OAuthToken } from '@oidcraft/core'
 import { createOAuth, type OAuth } from '@oidcraft/vue'
-import axios, { type AxiosAdapter, AxiosHeaders } from 'axios'
+import axios, { type AxiosAdapter, AxiosError, AxiosHeaders } from 'axios'
 import { axiosInterceptors, createAxiosClient } from './index'
 
 type Seen = { method: string; body: string; proof: string | null; authorization: string | null }
@@ -176,7 +178,8 @@ test('a request its host sends again is held to the session it then carries, not
   const client = createAxiosClient(watched, { baseURL: `http://localhost:${server.port}`, adapter: 'fetch' })
   const failure = await client.get('/orders').catch(error => error)
   await client.request(failure.config).catch(() => undefined)
-  expect(firsts).toEqual(['proof-1', 'proof-2'])
+  expect([...new Set(firsts)]).toEqual(['proof-1', 'proof-2'])
+  expect(seen).toHaveLength(2)
 })
 
 test('a late 401 leaves a session refreshed meanwhile, and one about its own token ends it (FR-L6)', async () => {
@@ -319,4 +322,223 @@ test('a 401 ends the session though the host moved the token to a header of its 
   } finally {
     instance.dispose()
   }
+})
+
+describe('answered 401 for a token that lapsed while the request was under way (FR-L6)', () => {
+  const origin = `http://localhost:${server.port}`
+  const idToken = (sub: string) => `e30.${btoa(JSON.stringify({ sub }))}.`
+  const ada = { token_type: 'Bearer', id_token: idToken('ada'), refresh_token: 'r' }
+  const old = { ...ada, access_token: 'old', expiresAt: Date.now() + 600_000 }
+  const fresh = { ...ada, access_token: 'fresh', expiresAt: Date.now() + 1_800_000 }
+  const lapse = () => void (instance.token.value = { ...old, expiresAt: Date.now() - 1 })
+  let refreshed: () => Promise<OAuthToken>
+  let refreshes: number
+  let reported: number
+  let instance: OAuth
+
+  beforeEach(() => {
+    refreshes = 0
+    reported = 0
+    refreshed = async () => ({ access_token: 'fresh', token_type: 'Bearer', expires_in: 600 })
+    const refresh = () => {
+      refreshes++
+      return refreshed()
+    }
+    instance = createOAuth({
+      config: { tokenPath: `${origin}/token`, clientId: 'c' },
+      functions: { refresh },
+      resourceOrigins: [origin],
+      storageKey: 'lapsed'
+    })
+    instance.token.value = old
+  })
+  afterEach(() => {
+    instance.token.value = {}
+    instance.dispose()
+  })
+
+  const refusedOnce = (meanwhile: () => void, accepted = 'Bearer fresh') => {
+    answer = () => {
+      if (seen.length === 1) meanwhile()
+      return seen.at(-1)?.authorization === accepted
+        ? Response.json({ ok: true })
+        : Response.json({ error: 'invalid_token' }, { status: 401 })
+    }
+  }
+  const clientOf = (defaults: Parameters<typeof createAxiosClient>[1] = {}) => {
+    const client = createAxiosClient(instance, { baseURL: origin, adapter: 'fetch', ...defaults })
+    client.interceptors.response.use(undefined, error => {
+      reported++
+      return Promise.reject(error)
+    })
+    return client
+  }
+  /** The API as a buffering proxy leaves it: `meanwhile` is what happens before it looks at the first request's token. */
+  const upload = async (meanwhile: () => void, accepted?: string) => {
+    refusedOnce(meanwhile, accepted)
+    const { status } = await clientOf()
+      .post('/upload', new Blob(['file']))
+      .catch(error => error.response ?? Promise.reject(error))
+    return { status, sent: seen.map(({ authorization, body }) => [authorization, body]) }
+  }
+
+  test('sends it again, whole, with the token the session has by then, and no later interceptor sees the 401', async () => {
+    expect(await upload(() => void (instance.token.value = fresh))).toEqual({
+      status: 200,
+      sent: [
+        ['Bearer old', 'file'],
+        ['Bearer fresh', 'file']
+      ]
+    })
+    expect(reported).toBe(0)
+    expect(refreshes).toBe(0)
+  })
+
+  test('refreshes first where nothing else has', async () => {
+    const { status, sent } = await upload(lapse)
+    expect(status).toBe(200)
+    expect(sent).toHaveLength(2)
+    expect(refreshes).toBe(1)
+  })
+
+  test('passes the 401 on where the refresh fails', async () => {
+    refreshed = () => Promise.reject(new Error('offline'))
+    const { status, sent } = await upload(lapse)
+    expect(status).toBe(401)
+    expect(sent).toHaveLength(1)
+  })
+
+  test("neither sends it under another person's token nor ends their session", async () => {
+    const { status, sent } = await upload(() => void (instance.token.value = { ...fresh, id_token: idToken('grace') }))
+    expect(status).toBe(401)
+    expect(sent).toHaveLength(1)
+    expect(instance.token.value.access_token).toBe('fresh')
+  })
+
+  test('sends it again once, and leaves the session when that is refused too', async () => {
+    const { status, sent } = await upload(() => void (instance.token.value = fresh), 'Bearer other')
+    expect(status).toBe(401)
+    expect(sent.map(([authorization]) => authorization)).toEqual(['Bearer old', 'Bearer fresh'])
+    expect(instance.token.value.access_token).toBe('fresh')
+    expect(reported).toBe(1)
+  })
+
+  test('does not send again a token that is still the one, and ends its session', async () => {
+    const { sent } = await upload(() => undefined)
+    expect(sent).toHaveLength(1)
+    expect(instance.token.value).toEqual({ error: 'invalid_token' })
+  })
+
+  test('leaves the session though the host put the old token elsewhere in the request', async () => {
+    refusedOnce(() => void (instance.token.value = fresh), 'none')
+    await expect(clientOf().get('/orders', { params: { access_token: 'old' } })).rejects.toMatchObject({ response: { status: 401 } })
+    expect(instance.token.value.access_token).toBe('fresh')
+  })
+
+  test("runs the host's own transform once", async () => {
+    refusedOnce(() => void (instance.token.value = fresh))
+    await clientOf({ transformRequest: data => `<${data}>` }).post('/upload', 'file')
+    expect(seen.map(({ body }) => body)).toEqual(['<file>', '<file>'])
+  })
+
+  test('sends the same headers again, one the host suppressed included, and gives its config back whole', async () => {
+    const sent: unknown[] = []
+    const adapter: AxiosAdapter = async config => {
+      sent.push({ ...config.headers })
+      const status = sent.length === 1 ? 401 : 503
+      instance.token.value = fresh
+      const response = { data: '{}', status, statusText: '', headers: {}, config }
+      throw new AxiosError('refused', undefined, config, undefined, response)
+    }
+    const failure = await clientOf({ adapter })
+      .post('/orders', { a: 1 }, { headers: { Accept: false } as never })
+      .catch(error => error)
+    expect(failure.response.status).toBe(503)
+    expect(sent).toHaveLength(2)
+    expect(sent[1]).toEqual({ ...(sent[0] as object), Authorization: 'Bearer fresh' })
+    expect((sent[1] as { Accept: unknown }).Accept).toBe(false)
+    expect(failure.config.transformRequest).toHaveLength(1)
+  })
+
+  test('passes the 401 on, and ends its session, where the host left plain headers on the error', async () => {
+    refusedOnce(() => undefined)
+    const client = axios.create({ baseURL: origin, adapter: 'fetch' })
+    const own = createAxiosClient(instance)
+    client.interceptors.request = own.interceptors.request
+    client.interceptors.response.use(undefined, error => {
+      error.config = { ...error.config, headers: { ...error.config.headers } }
+      return Promise.reject(error)
+    })
+    const { unauthorizedInterceptor } = axiosInterceptors(instance)
+    client.interceptors.response.use(undefined, unauthorizedInterceptor)
+    await expect(client.get('/orders')).rejects.toMatchObject({ response: { status: 401 } })
+    expect(instance.token.value).toEqual({ error: 'invalid_token' })
+  })
+
+  test('is cancelled at once while the refresh is under way, and is not sent again', async () => {
+    refusedOnce(lapse)
+    const cancelling = new AbortController()
+    refreshed = () => {
+      cancelling.abort()
+      return new Promise(resolve => setTimeout(resolve, 300, { access_token: 'fresh', token_type: 'Bearer', expires_in: 600 }))
+    }
+    const started = performance.now()
+    const failure = await clientOf()
+      .post('/upload', 'file', { signal: cancelling.signal })
+      .catch(error => error)
+    expect(axios.isCancel(failure)).toBe(true)
+    expect(performance.now() - started).toBeLessThan(250)
+    await instance.checkToken()
+    expect(seen).toHaveLength(1)
+  })
+
+  test('does not send twice what can be read once, and lets go of the stream of an answer nobody reads', async () => {
+    let cancels = 0
+    const sent: unknown[] = []
+    const adapter: AxiosAdapter = async config => {
+      sent.push(config.headers.get('Authorization'))
+      if (instance.token.value.access_token === 'fresh') return { data: '{}', status: 200, statusText: '', headers: {}, config }
+      instance.token.value = fresh
+      const data = new ReadableStream({ cancel: () => void cancels++ })
+      const response = { data, status: 401, statusText: '', headers: {}, config }
+      throw new AxiosError('refused', undefined, config, undefined, response)
+    }
+    for (const data of [new Blob(['file']).stream(), Readable.from(['file'])]) {
+      instance.token.value = old
+      await expect(clientOf({ adapter }).post('/upload', data)).rejects.toMatchObject({ response: { status: 401 } })
+      expect(instance.token.value.access_token).toBe('fresh')
+    }
+    expect(sent).toEqual(['Bearer old', 'Bearer old'])
+    expect(cancels).toBe(0)
+
+    instance.token.value = old
+    expect((await clientOf({ adapter }).get('/export', { responseType: 'stream' })).status).toBe(200)
+    expect(cancels).toBe(1)
+  })
+})
+
+test('a request sent again with a plain token carries no proof of the bound one before it (FR-L6)', async () => {
+  const unbound = { ...oauth, repeatHeadersFor: async () => ({ Authorization: 'Bearer hers' }) } as Partial<OAuth> as OAuth
+  answer = count => (count === 1 ? new Response('{}', { status: 401 }) : Response.json({}))
+  await createAxiosClient(unbound, { baseURL: `http://localhost:${server.port}`, adapter: 'fetch' }).get('/orders')
+  expect(seen.map(({ authorization, proof }) => [authorization, proof])).toEqual([
+    ['DPoP at', 'proof-1'],
+    ['Bearer hers', null]
+  ])
+})
+
+test('a request sent again with a bound token has its proof made again where that is refused (FR-L9)', async () => {
+  let given = 0
+  const binding = {
+    ...oauth,
+    authHeaders: async () => ({ Authorization: 'Bearer plain' }),
+    repeatHeadersFor: async () => ({ Authorization: 'DPoP bound', DPoP: `proof-${++given}` })
+  } as Partial<OAuth> as OAuth
+  answer = count => (count === 1 ? new Response('{}', { status: 401 }) : count === 2 ? refusal() : Response.json({}))
+  await createAxiosClient(binding, { baseURL: `http://localhost:${server.port}`, adapter: 'fetch' }).get('/orders')
+  expect(seen.map(({ authorization, proof }) => [authorization, proof])).toEqual([
+    ['Bearer plain', null],
+    ['DPoP bound', 'proof-1'],
+    ['DPoP bound', 'proof-2']
+  ])
 })

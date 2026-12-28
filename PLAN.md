@@ -97,8 +97,8 @@ in the `claims` parameter (FR-C22) refuses a login that reports less, but nothin
   - An identity assertion redeemed while its account is deleted keeps its one access token until it expires (FR-T7).
   - Signing in a KMS is not tried against a real AWS KMS: the tests sign with WebCrypto and answer in DER, as KMS does.
 
-- **The axios clients of `vue` and `react` do not refresh and repeat a request whose token lapsed on the way**, as
-  `oauth.fetch` does (FR-L6): the session stays and the caller gets the 401.
+- **The axios clients of `vue` and `react` refresh and repeat a request whose token lapsed on the way**, as `oauth.fetch`
+  does (FR-L6). Done 2026-12-28, not released; `client` 0.6.2 has all they need.
 - **DPoP in the client packages (FR-L9): what its release says, and what it leaves out.** Released 2026-12-26.
   - An app that leaves `dpop` out follows its provider. Where discovery publishes DPoP, updating the client binds tokens,
     sessions already open included, at their next refresh; an API that knows only `Bearer` answers 401 and signs its users

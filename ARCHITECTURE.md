@@ -205,7 +205,8 @@ IndexedDB store, one record per sign-in under its thumbprint with the storage ke
 `OAuthFunctions` already receives rather than passed as an argument of its own, so a host's wrapper around
 `refresh` that hands `config` on keeps the proof. Refused proofs are repeated in three places, one per
 transport: the token request in `core`, `oauth.fetch` in `client`, and for axios an adapter beneath the interceptors, so
-a host's own see one answer.
+a host's own see one answer. A request whose token lapsed on the way is
+repeated, once, by `oauth.fetch` and by the axios clients' response interceptor (FR-L6).
 
 **Checking a proof is in `core` too**, since an API that verifies tokens by itself has no provider to ask
 (FR-L10). `dpop-verify.ts` holds every check that needs no memory; what does is its caller's: the

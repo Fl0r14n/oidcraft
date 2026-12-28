@@ -33,8 +33,8 @@ a 401 through `onUnauthorized(url, body, headers, sent)`, which applies the same
 
 A slow upload may be answered 401 because its token expired on the way. `oauth.fetch` then refreshes and sends it
 again, once, unless its body can be read only once (a stream, or a `Request` that carries one without DPoP) or someone
-else has signed in meanwhile, and a session that has a new token by then keeps it. The axios clients do the second
-half only: the 401 reaches the caller and the session stays. An HTTP client of your own does as they do by passing
+else has signed in meanwhile, and a session that has a new token by then keeps it. The axios clients of `@oidcraft/vue`
+and `@oidcraft/react` do the same. An HTTP client of your own keeps that session by passing
 the `Authorization` header it sent as `sent`, or `''` for a request that carried none.
 
 ## Tokens bound to this browser (DPoP)

@@ -741,14 +741,16 @@ the application names (RFC 9700 §2.3): a call to any other URL carries none. A 
 those ends the session, and its `error` and `error_description` become the token state, so the
 application renders why it was signed out from the same place it reads the token; nothing else in
 the body is kept, and a body that is not a JSON object leaves an empty token. A `401` from anywhere
-else is not about this token and changes nothing. Nor does one about a token the session has replaced,
-since a slow upload may be answered after its token expired, nor one for a request that carried no
-token once there is a session. The instance's `fetch` refreshes a token that has expired by then and
-sends the request again, once, where its body can be read again. Neither it nor an axios client
-repeats a request, for this or for a refused proof, but in the session it was first sent for: under
-the same storage key, with the same token or key, or an ID token of the same `iss` and `sub`. Never
-under another person's token, nor does a request an application sends again itself through an axios
-client keep a token it was given before.
+else is not about this token and changes nothing. Nor does one about a token the session has
+replaced, since a slow upload may be answered after its token expired, nor one for a request that
+carried no token once there is a session. The instance's `fetch` and the axios clients refresh a
+token that has expired by then and send the request again, once, where its body can be read again.
+They repeat no request, for this or for a refused proof, but in the session it was first sent for:
+under the same storage key, with the same token or key, or an ID token of the same `iss` and `sub`.
+A `401` to what an axios client sent again is the application's to read and ends nothing, since the
+application may have put the old token elsewhere in the request. Never under another person's token,
+nor does a request an application sends again itself through an axios client keep a token it was
+given before.
 
 **FR-L7** — No module-level instance. Every binding resolves its instance through its framework's
 injection, so one instance per request is isolated under concurrent server rendering, and

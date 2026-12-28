@@ -35,6 +35,11 @@ const user = useOAuthUser()
 | `@oidcraft/vue/axios`     | the optional axios adapter. The only entry importing axios, which is what keeps it optional. |
 | `@oidcraft/vue/component` | the optional Vuetify login component.                                                        |
 
+The axios client refreshes the token before a request, and once more where it expired on the way, as a slow
+upload's may: the request is then sent again, once, in the same person's session. Attaching `axiosInterceptors`
+to an axios instance of your own, attach its response interceptor **before** yours. One that comes before it,
+such as `response => response.data`, does not see the answer to a request sent again.
+
 `verify-entries.ts` asserts all four claims after every build, because each one fails silently
 otherwise: a leaked peer only surfaces for a consumer who never installed it, and a satellite entry
 importing the root relatively would inline a second `oauthKey` and quietly resolve nothing.

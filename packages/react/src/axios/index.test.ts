@@ -199,3 +199,124 @@ test('a late 401 leaves a session refreshed meanwhile, and one about its own tok
     instance.dispose()
   }
 })
+
+test('a request its host sends again carries nothing of a session that is over, and keeps a header of its own (FR-L6)', async () => {
+  const origin = `http://localhost:${server.port}`
+  const instance = createOAuth({ resourceOrigins: [origin], storageKey: 'again' })
+  const client = createAxiosClient(instance, { baseURL: origin, adapter: 'fetch' })
+  answer = () => new Response('{}', { status: 503 })
+  try {
+    instance.setToken({ access_token: 'old', token_type: 'Bearer' })
+    const failure = await client.get('/orders').catch(error => error)
+    await client.request({ ...failure.config, baseURL: `http://127.0.0.1:${server.port}` }).catch(() => undefined)
+    instance.setToken({})
+    await client.request(failure.config).catch(() => undefined)
+    await client.get('/orders', { headers: { Authorization: 'Basic host' } }).catch(() => undefined)
+    expect(seen.map(({ authorization }) => authorization)).toEqual(['Bearer old', null, null, 'Basic host'])
+  } finally {
+    instance.dispose()
+  }
+})
+
+test('a request sent again once its session is no longer bound carries no proof of the old one (FR-L6)', async () => {
+  let bound = true
+  const changing = {
+    ...oauth,
+    authHeaders: async () => (bound ? { Authorization: 'DPoP at', DPoP: 'proof' } : { Authorization: 'Bearer hers' })
+  } as Partial<OAuth> as OAuth
+  const client = createAxiosClient(changing, { baseURL: `http://localhost:${server.port}`, adapter: 'fetch' })
+  answer = () => new Response('{}', { status: 503 })
+  const failure = await client.get('/orders').catch(error => error)
+  bound = false
+  const again = await client.request(failure.config).catch(error => error)
+  expect(seen.map(({ authorization, proof }) => [authorization, proof])).toEqual([
+    ['DPoP at', 'proof'],
+    ['Bearer hers', null]
+  ])
+  expect(again.config.adapter).toBe('fetch')
+})
+
+test('a late 401 for a request sent signed out leaves whoever has signed in since (FR-L6)', async () => {
+  const origin = `http://localhost:${server.port}`
+  const instance = createOAuth({ resourceOrigins: [origin], storageKey: 'since' })
+  const client = createAxiosClient(instance, { baseURL: origin, adapter: 'fetch' })
+  const hers = { access_token: 'hers', token_type: 'Bearer' }
+  try {
+    instance.setToken({ access_token: 'old', token_type: 'Bearer' })
+    answer = () => new Response('{}', { status: 503 })
+    const failure = await client.get('/orders').catch(error => error)
+    instance.setToken({})
+    answer = () => {
+      instance.setToken(hers)
+      return Response.json({ error: 'invalid_token' }, { status: 401 })
+    }
+    await expect(client.request(failure.config)).rejects.toMatchObject({ response: { status: 401 } })
+    expect(seen.map(({ authorization }) => authorization)).toEqual(['Bearer old', null])
+    expect(instance.token()).toMatchObject(hers)
+  } finally {
+    instance.dispose()
+  }
+})
+
+test('a header the host set is its own, though it holds a token given out before, and headers may be a plain object', async () => {
+  const origin = `http://localhost:${server.port}`
+  const instance = createOAuth({ resourceOrigins: [origin], ignorePaths: [/legacy/], storageKey: 'own' })
+  const client = createAxiosClient(instance, { baseURL: origin, adapter: 'fetch' })
+  client.interceptors.request.use(config => ({ ...config, headers: { ...config.headers } as never }))
+  answer = () => Response.json({})
+  try {
+    instance.setToken({ access_token: 'at', token_type: 'Bearer' })
+    await client.get('/orders')
+    await client.get('/legacy', { headers: { Authorization: 'Bearer at' } })
+    await client.get('/legacy')
+    expect(seen.map(({ authorization }) => authorization)).toEqual(['Bearer at', 'Bearer at', null])
+  } finally {
+    instance.dispose()
+  }
+})
+
+test('a second instance on the same client leaves the proofs of the first to it (FR-L9)', async () => {
+  answer = count => (count % 2 ? refusal() : Response.json({ ok: true }))
+  const silent = { ...oauth, authHeaders: async () => ({}) } as Partial<OAuth> as OAuth
+  for (const order of [
+    [oauth, silent],
+    [silent, oauth]
+  ]) {
+    const client = axios.create({ baseURL: `http://localhost:${server.port}`, adapter: 'fetch' })
+    for (const one of order) client.interceptors.request.use(createAxiosInterceptors(one).authorizationInterceptor)
+    expect((await client.get('/orders')).status).toBe(200)
+  }
+  expect(seen).toHaveLength(4)
+})
+
+test('what marks a request as given a token stays out of the JSON of its error', async () => {
+  answer = () => new Response('{}', { status: 500 })
+  const failure = await http()
+    .get('/orders')
+    .catch(error => error)
+  expect(failure.config.oidcraft).toBeFunction()
+  expect(JSON.parse(JSON.stringify(failure)).config).not.toHaveProperty('oidcraft')
+})
+
+test('a 401 ends the session though the host moved the token to a header of its own (FR-L6)', async () => {
+  const origin = `http://localhost:${server.port}`
+  const instance = createOAuth({ resourceOrigins: [origin], storageKey: 'moved' })
+  const client = createAxiosClient(instance, {
+    baseURL: origin,
+    adapter: 'fetch',
+    transformRequest: (data, headers) => {
+      headers.set('X-Auth', headers.get('Authorization') as string)
+      headers.delete('Authorization')
+      return data
+    }
+  })
+  answer = () => Response.json({ error: 'invalid_token' }, { status: 401 })
+  try {
+    instance.setToken({ access_token: 'at', token_type: 'Bearer' })
+    await expect(client.get('/orders')).rejects.toMatchObject({ response: { status: 401 } })
+    expect(seen.map(({ authorization }) => authorization)).toEqual([null])
+    expect(instance.token()).toEqual({ error: 'invalid_token' })
+  } finally {
+    instance.dispose()
+  }
+})

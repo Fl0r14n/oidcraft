@@ -35,7 +35,7 @@ A slow upload may be answered 401 because its token expired on the way. `oauth.f
 again, once, unless its body can be read only once (a stream, or a `Request` that carries one without DPoP) or someone
 else has signed in meanwhile, and a session that has a new token by then keeps it. The axios clients do the second
 half only: the 401 reaches the caller and the session stays. An HTTP client of your own does as they do by passing
-the `Authorization` header it sent as `sent`.
+the `Authorization` header it sent as `sent`, or `''` for a request that carried none.
 
 ## Tokens bound to this browser (DPoP)
 

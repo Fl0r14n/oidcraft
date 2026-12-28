@@ -138,16 +138,16 @@ export const createFetch = (
         target = unread
         continue
       }
-      onUnauthorized(url, body, response.headers, session && authorizationOf(session.token))
+      onUnauthorized(url, body, response.headers, session ? authorizationOf(session.token) : '')
       return response
     }
   }
 
   // FR-L6: a 401 from where the token went ends it; only the body's error fields become the token state.
   // FR-L9: one that refused the proof said nothing of the token, and an ended session keeps the reason it ended for.
-  // `sent` is the `Authorization` the request carried: a token the session has since replaced ends nothing.
+  // `sent` is the `Authorization` the request carried, empty for none: a 401 about another token than the session's ends nothing.
   const onUnauthorized = (url: string | undefined, body: unknown, headers?: DpopAnswer['headers'], sent?: string) => {
-    if (!carriesToken(url) || (sent && sent !== authorizationOf(token()))) return
+    if (!carriesToken(url) || (sent && sent !== authorizationOf(token())) || (sent === '' && accessToken())) return
     const { dpop_jkt, access_token, error: ended } = token()
     if ((dpop_jkt && proofRefusalOf({ headers, body })) || (ended && !access_token)) return
     const { error, error_description } = (typeof body === 'object' && body ? body : {}) as Record<string, unknown>

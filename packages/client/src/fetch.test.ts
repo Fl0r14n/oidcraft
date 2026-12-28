@@ -347,6 +347,16 @@ describe('authorized transport', () => {
         expect(oauth.token()).toEqual({})
       })
 
+      it('leaves whoever signed in while a request sent signed out was under way', async () => {
+        const { status, sent } = await upload(() => oauth.setToken({ ...fresh, access_token: 'hers' }), undefined, {
+          access_token: undefined
+        })
+
+        expect(status).toBe(401)
+        expect(sent).toEqual([null])
+        expect(oauth.token().access_token).toBe('hers')
+      })
+
       it('leaves a sign-out as it was', async () => {
         await upload(() => oauth.setToken({}))
 

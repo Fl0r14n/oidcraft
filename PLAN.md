@@ -16,7 +16,7 @@ functional requirement in `REQUIREMENTS.md`.
 2026-12-10 `adapter` 0.4.2, the provider 0.10.2 and `drizzle`, `kysely` and `typeorm` 0.4.1, on 2026-12-16 the
 provider 0.11.0, and on 2026-12-26 `core` 0.7.0, `client` 0.6.0, `adapter` 0.5.0, the provider 0.12.0, the four storage
 adapters 0.5.0, `vue` 12.0.0, `react` 7.0.0 and `angular` 14.0.0, then the provider 0.12.1 and `vue` 12.0.1, and
-on 2026-12-28 `core` 0.8.0 —
+on 2026-12-28 `core` 0.8.0 and `client` 0.6.1 —
 with the docs site at https://fl0r14n.github.io/oidcraft/.
 Each release's notes, what to change when upgrading included, are on its GitHub release.
 
@@ -97,6 +97,9 @@ in the `claims` parameter (FR-C22) refuses a login that reports less, but nothin
   - An identity assertion redeemed while its account is deleted keeps its one access token until it expires (FR-T7).
   - Signing in a KMS is not tried against a real AWS KMS: the tests sign with WebCrypto and answer in DER, as KMS does.
 
+- **The axios clients of `vue` and `react` still do what `oauth.fetch` stopped doing in `client` 0.6.1 (FR-L6).** A request
+  whose proof was refused is sent again with whatever session is stored by then, another person's included, and a late
+  401 ends a session refreshed meanwhile. They need the client's same-session check, and to pass `sent` to `onUnauthorized`.
 - **DPoP in the client packages (FR-L9): what its release says, and what it leaves out.** Released 2026-12-26.
   - An app that leaves `dpop` out follows its provider. Where discovery publishes DPoP, updating the client binds tokens,
     sessions already open included, at their next refresh; an API that knows only `Bearer` answers 401 and signs its users

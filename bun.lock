@@ -118,7 +118,7 @@
     },
     "packages/client": {
       "name": "@oidcraft/client",
-      "version": "0.6.0",
+      "version": "0.6.1",
       "dependencies": {
         "@oidcraft/core": "workspace:^",
         "jose": "^6.2.17",

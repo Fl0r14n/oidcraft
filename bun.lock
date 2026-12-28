@@ -118,7 +118,7 @@
     },
     "packages/client": {
       "name": "@oidcraft/client",
-      "version": "0.6.1",
+      "version": "0.6.2",
       "dependencies": {
         "@oidcraft/core": "workspace:^",
         "jose": "^6.2.17",
@@ -187,7 +187,7 @@
     },
     "packages/react": {
       "name": "@oidcraft/react",
-      "version": "7.0.0",
+      "version": "7.0.1",
       "dependencies": {
         "@oidcraft/client": "workspace:^",
         "@oidcraft/core": "workspace:^",
@@ -278,7 +278,7 @@
     },
     "packages/vue": {
       "name": "@oidcraft/vue",
-      "version": "12.0.1",
+      "version": "12.0.2",
       "dependencies": {
         "@oidcraft/client": "workspace:^",
         "@oidcraft/core": "workspace:^",

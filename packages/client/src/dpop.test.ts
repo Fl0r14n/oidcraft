@@ -16,7 +16,7 @@ import { base64url, calculateJwkThumbprint, decodeJwt, decodeProtectedHeader, im
 import { DpopUnavailableError } from './dpop'
 import { dpopKeys } from './dpop-keys'
 import type { OAuth } from './module'
-import { createOAuth, handoffOf, installStorage, mockOAuthFunctions, registerOAuthCleanup } from './test-utils'
+import { createOAuth, handoffOf, idToken, installStorage, mockOAuthFunctions, registerOAuthCleanup } from './test-utils'
 import type { OAuthConfig } from './types'
 
 const local = installStorage()
@@ -343,6 +343,44 @@ describe('a request carrying a bound token', () => {
     const proof = await verified(seen[1]?.proof ?? null)
     expect(proof.jkt).toBe(jkt)
     expect(proof.payload.ath).toBe(base64url.encode(await sha256('fresh')))
+  })
+
+  it('does not repeat a request whose proof was refused once someone else has signed in', async () => {
+    const oauth = instance()
+    await boundSession(oauth, { id_token: idToken({ sub: 'ada' }) })
+    const keys = await generateDpopKeys()
+    const jkt = await dpopThumbprint(keys)
+    await dpopKeys.upsert({ jkt, storageKey: oauth.storageKey(), createdAt: Date.now(), keys })
+    const grace = { ...oauth.token(), access_token: 'grace', id_token: idToken({ sub: 'grace' }), dpop_jkt: jkt }
+    answer = () => {
+      oauth.setToken(grace)
+      return nonceRefusal('n1')
+    }
+
+    const response = await oauth.fetch(`${origin}/api/upload`, { method: 'POST', body: 'file' })
+
+    expect(response.status).toBe(401)
+    expect(seen.map(({ authorization }) => authorization)).toEqual(['DPoP at'])
+    expect(oauth.token()).toEqual(grace)
+  })
+
+  it('has its proofs repeated as often after its token was refreshed', async () => {
+    const oauth = instance()
+    await boundSession(oauth)
+    answer = (_, count) => {
+      if (count === 4) return Response.json({ ok: true })
+      if (count !== 2) return nonceRefusal(`n${count}`)
+      oauth.setToken({ ...oauth.token(), access_token: 'fresh' })
+      return new Response(null, { status: 401 })
+    }
+
+    expect((await oauth.fetch(new Request(`${origin}/api/upload`, { method: 'POST', body: 'file' }))).status).toBe(200)
+    expect(seen.map(({ authorization, body }) => `${authorization} ${body}`)).toEqual([
+      'DPoP at file',
+      'DPoP at file',
+      'DPoP fresh file',
+      'DPoP fresh file'
+    ])
   })
 
   it('ends a session whose key this browser lost', async () => {

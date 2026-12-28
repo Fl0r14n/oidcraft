@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from 'bun:test'
+import { Readable } from 'node:stream'
 import type { OAuth } from './module'
 import { createOAuth, idToken, installStorage, mockOAuthFunctions, registerOAuthCleanup } from './test-utils'
 
@@ -275,23 +276,23 @@ describe('authorized transport', () => {
         expect(refresh).toHaveBeenCalledTimes(1)
       })
 
-      it('sends a Request again whole', async () => {
-        oauth.setToken(old)
-        const bodies: string[] = []
-        const api = Bun.serve({
-          port: 0,
-          fetch: async request => {
-            bodies.push(await request.text())
-            if (bodies.length === 1) oauth.setToken(fresh)
-            return new Response(null, { status: bodies.length === 1 ? 401 : 200 })
+      it('sends a Request without a body again, and keeps the session of one whose body is spent', async () => {
+        const url = `${origin()}/api/upload`
+        for (const [request, sent] of [
+          [new Request(url), ['Bearer old', 'Bearer fresh']],
+          [new Request(url, { method: 'POST', body: 'file' }), ['Bearer old']]
+        ] as const) {
+          seen = []
+          oauth.setToken(old)
+          respond = () => {
+            oauth.setToken(fresh)
+            return new Response(null, { status: seen.length === 1 ? 401 : 200 })
           }
-        })
-        oauth.setOAuthConfig({ resourceOrigins: [api.url.origin] })
-        const response = await oauth.fetch(new Request(`${api.url.origin}/upload`, { method: 'POST', body: 'file' }))
-        await api.stop(true)
+          await oauth.fetch(request)
 
-        expect(response.status).toBe(200)
-        expect(bodies).toEqual(['file', 'file'])
+          expect(seen.map(({ authorization }) => authorization)).toEqual([...sent])
+          expect(oauth.token().access_token).toBe('fresh')
+        }
       })
 
       it("neither sends it under another person's token nor ends their session", async () => {
@@ -304,14 +305,38 @@ describe('authorized transport', () => {
         expect(oauth.token()).toEqual(grace)
       })
 
-      it('does not send a stream twice, and keeps the session', async () => {
-        const body = new Blob(['file']).stream()
+      it('takes the same `sub` at another provider for another person', async () => {
+        const one = { id_token: idToken({ iss: 'https://a.example', sub: '1' }) }
+        const other = { ...fresh, id_token: idToken({ iss: 'https://b.example', sub: '1' }) }
 
-        const { status, sent } = await upload(() => oauth.setToken(fresh), { method: 'POST', body })
+        const { sent } = await upload(() => oauth.setToken(other), undefined, one)
 
-        expect(status).toBe(401)
+        expect(sent).toEqual(['Bearer old'])
+        expect(oauth.token()).toEqual(other)
+      })
+
+      it('does not send it from another storage key, whoever is signed in there', async () => {
+        const { sent } = await upload(() => {
+          oauth.setStorageKey('workspace-b')
+          oauth.setToken(fresh)
+        })
+
         expect(sent).toEqual(['Bearer old'])
         expect(oauth.token().access_token).toBe('fresh')
+      })
+
+      it('does not send twice what can be read once, and keeps the session', async () => {
+        const once = async function* () {
+          yield new TextEncoder().encode('file')
+        }
+        for (const body of [new Blob(['file']).stream(), once(), Readable.from(['file'])]) {
+          seen = []
+          const { status, sent } = await upload(() => oauth.setToken(fresh), { method: 'POST', body: body as BodyInit })
+
+          expect(status).toBe(401)
+          expect(sent).toEqual(['Bearer old'])
+          expect(oauth.token().access_token).toBe('fresh')
+        }
       })
 
       it('sends it again once, and ends the session when its new token is refused too', async () => {

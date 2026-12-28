@@ -37,7 +37,7 @@ export interface NgxOAuth {
   /** the headers a request to `url` carries; a DPoP proof covers the method too, so name it when it is not a GET (FR-L9) */
   authHeaders: (url?: string, method?: string) => Promise<Record<string, string>>
   /** a 401 at `url`: ends the token when it went there, keeping only the body's error (FR-L6) */
-  onUnauthorized: (url: string | undefined, body: unknown, headers?: DpopAnswer['headers']) => void
+  onUnauthorized: (url: string | undefined, body: unknown, headers?: DpopAnswer['headers'], sent?: string) => void
   /** whether to send the request to `url` again, with new headers: its DPoP proof was refused for a nonce, the clock or a redirect (FR-L9) */
   needsNewProof: (url: string | undefined, answer: DpopAnswer) => boolean
   login: ReturnType<typeof createOAuth>['login']

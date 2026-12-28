@@ -32,8 +32,8 @@ body only `error` and `error_description` become the token state. An HTTP client
 a 401 through `onUnauthorized(url, body, headers, sent)`, which applies the same rule; the axios interceptors do.
 
 A slow upload may be answered 401 because its token expired on the way. `oauth.fetch` then refreshes and sends it
-again, once, unless its body is a stream or someone else has signed in meanwhile, and a session that has a new token
-by then keeps it. An HTTP client of your own gets the second half by passing the `Authorization` header it sent
+again, once, unless its body can be read only once (a stream, or a `Request` that carries one without DPoP) or someone
+else has signed in meanwhile, and a session that has a new token by then keeps it. An HTTP client of your own gets the second half by passing the `Authorization` header it sent
 as `sent`; the axios interceptors do not pass it yet.
 
 ## Tokens bound to this browser (DPoP)

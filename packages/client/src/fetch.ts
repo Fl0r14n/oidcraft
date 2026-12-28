@@ -5,12 +5,24 @@ import type { TokenContext } from './token'
 
 const authorizationOf = ({ token_type, access_token }: OAuthToken) => `${token_type} ${access_token}`
 
-/** Whether one is the other refreshed: the same key, or the same person. Another's token must not carry what this one asked for. */
-const isSameSession = (one: OAuthToken, other: OAuthToken) => {
-  if (one.dpop_jkt && one.dpop_jkt === other.dpop_jkt) return true
-  const { sub } = parseIdToken(one.id_token)
-  return !!sub && sub === parseIdToken(other.id_token).sub
+/** A token as a request took it, and the storage key it was under. */
+type Session = { slot: string; token: OAuthToken }
+
+/** Whether one is the other, or the other refreshed: by its key, or by who signed in, a `sub` being one person only at its issuer. */
+const isSameSession = (one: Session, other: Session) => {
+  if (one.slot !== other.slot) return false
+  if (one.token.access_token === other.token.access_token) return true
+  if (one.token.dpop_jkt && one.token.dpop_jkt === other.token.dpop_jkt) return true
+  const [was, is] = [parseIdToken(one.token.id_token), parseIdToken(other.token.id_token)]
+  return !!was.sub && was.sub === is.sub && was.iss === is.iss
 }
+
+/** What `fetch` reads anew each time it is given; a stream or an iterator is spent by the first. */
+const isRepeatable = (body: unknown) =>
+  body == null ||
+  typeof body === 'string' ||
+  [Blob, FormData, URLSearchParams, ArrayBuffer].some(kind => body instanceof kind) ||
+  ArrayBuffer.isView(body)
 
 export const createFetch = (
   { isPathIgnored, isResourceUrl, storageKey }: Pick<ConfigContext, 'isPathIgnored' | 'isResourceUrl' | 'storageKey'>,
@@ -20,12 +32,12 @@ export const createFetch = (
   const carriesToken = (url?: string) => !isPathIgnored(url) && isResourceUrl(url)
 
   /** The headers, and the session whose token they carry. */
-  const authorize = async (url: string | undefined, method: string): Promise<{ headers: Record<string, string>; session?: OAuthToken }> => {
+  const authorize = async (url: string | undefined, method: string): Promise<{ headers: Record<string, string>; session?: Session }> => {
     if (!carriesToken(url)) return { headers: {} }
     await checkToken()
     // Read together: a sign-out or another tab's refresh may land while the key is looked up.
-    const session = token()
-    const { dpop_jkt, access_token } = session
+    const session = { slot: storageKey(), token: token() }
+    const { dpop_jkt, access_token } = session.token
     const authorization = accessToken()
     const signer = dpop_jkt ? await dpop.findSigner(dpop_jkt) : undefined
     if (dpop_jkt && !signer && token().dpop_jkt === dpop_jkt) setToken(LOST_KEY)
@@ -39,10 +51,11 @@ export const createFetch = (
   const authHeaders = async (url?: string, method = 'GET') => (await authorize(url, method)).headers
 
   /** FR-L6: a request may outlast its token, as a slow upload does; whether the session it was sent for goes on with another. */
-  const isRenewed = async (sent: OAuthToken) => {
-    const slot = storageKey()
+  const isRenewed = async (sent: Session) => {
+    if (storageKey() !== sent.slot) return false
     await checkToken().catch(() => undefined)
-    return storageKey() === slot && !!accessToken() && token().access_token !== sent.access_token && isSameSession(sent, token())
+    const now = { slot: storageKey(), token: token() }
+    return !!accessToken() && now.token.access_token !== sent.token.access_token && isSameSession(sent, now)
   }
 
   /**
@@ -70,14 +83,20 @@ export const createFetch = (
 
   const oauthFetch: OAuthFetch = async (input, init) => {
     let target = input
+    let proofs = 0
     let renewed = false
-    for (let attempt = 0; ; attempt++) {
+    let first: Session | undefined
+    let refused: Response | undefined
+    for (;;) {
       const url = typeof target === 'string' ? target : target instanceof URL ? target.toString() : target.url
       const { method, headers, session, proof } = await headersFor(target, init, url)
-      // Cloned while its body is unread. A stream in `init` cannot be, so its answer is final, and the next request does better.
-      const repeatable = !(init?.body instanceof ReadableStream)
-      const again = repeatable && attempt < DPOP_RETRIES && !!proof
-      const unread = repeatable && (again || session) && target instanceof Request ? target.clone() : target
+      // FR-L6: whoever signed in since the first attempt did not ask for this request.
+      if (refused && !(first && session ? isSameSession(first, session) : first === session)) return refused
+      first ??= session
+      const repeatable = isRepeatable(init?.body)
+      const again = repeatable && proofs < DPOP_RETRIES && !!proof
+      // Cloned while its body is unread, which keeps all of it in memory: only where a proof may be refused.
+      const unread = again && target instanceof Request ? target.clone() : target
       const response = await fetch(target, { ...init, headers })
       if (response.status !== 401) {
         needsNewProof(response.url || url, { status: response.status, headers: response.headers, proof })
@@ -90,17 +109,21 @@ export const createFetch = (
       // Where a redirect led is asked directly; anything but a GET goes back to where it was sent.
       const answered = response.redirected && /^(get|head)$/i.test(method) ? response.url : url
       const renewable = needsNewProof(answered, { status: response.status, headers: response.headers, body, proof })
-      if (!again || !renewable) {
-        if (session && !renewable && !renewed && repeatable && (await isRenewed(session))) {
-          renewed = true
-          target = unread
-          continue
-        }
-        onUnauthorized(url, body, response.headers, session && authorizationOf(session))
-        return response
+      refused = response
+      if (again && renewable) {
+        proofs++
+        if (answered === url) target = unread
+        else target = unread instanceof Request ? new Request(answered, unread) : answered
+        continue
       }
-      if (answered === url) target = unread
-      else target = unread instanceof Request ? new Request(answered, unread) : answered
+      const spent = !repeatable || (unread instanceof Request && unread.bodyUsed)
+      if (session && !renewable && !renewed && !spent && (await isRenewed(session))) {
+        renewed = true
+        target = unread
+        continue
+      }
+      onUnauthorized(url, body, response.headers, session && authorizationOf(session.token))
+      return response
     }
   }
 

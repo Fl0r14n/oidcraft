@@ -15,7 +15,8 @@ functional requirement in `REQUIREMENTS.md`.
 `vue` 11.0.0, `react` 6.0.0 and `angular` 13.0.0, then `core` 0.6.1, `adapter` 0.4.1 and the provider 0.10.1, and on
 2026-12-10 `adapter` 0.4.2, the provider 0.10.2 and `drizzle`, `kysely` and `typeorm` 0.4.1, on 2026-12-16 the
 provider 0.11.0, and on 2026-12-26 `core` 0.7.0, `client` 0.6.0, `adapter` 0.5.0, the provider 0.12.0, the four storage
-adapters 0.5.0, `vue` 12.0.0, `react` 7.0.0 and `angular` 14.0.0, then the provider 0.12.1 and `vue` 12.0.1 —
+adapters 0.5.0, `vue` 12.0.0, `react` 7.0.0 and `angular` 14.0.0, then the provider 0.12.1 and `vue` 12.0.1, and
+on 2026-12-28 `core` 0.8.0 —
 with the docs site at https://fl0r14n.github.io/oidcraft/.
 Each release's notes, what to change when upgrading included, are on its GitHub release.
 

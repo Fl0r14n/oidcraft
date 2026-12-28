@@ -324,6 +324,27 @@ describe('a request carrying a bound token', () => {
     expect(oauth.token()).toEqual({ error: 'invalid_token' })
   })
 
+  it('sends a request again, newly proved, when its token was refreshed while it was under way (FR-L6)', async () => {
+    const oauth = instance()
+    const jkt = await boundSession(oauth)
+    answer = (_, count) => {
+      if (count > 1) return Response.json({ ok: true })
+      oauth.setToken({ ...oauth.token(), access_token: 'fresh' })
+      return new Response(null, { status: 401 })
+    }
+
+    const response = await oauth.fetch(`${origin}/api/upload`, { method: 'POST', body: 'file' })
+
+    expect(response.status).toBe(200)
+    expect(seen.map(({ authorization, body }) => [authorization, body])).toEqual([
+      ['DPoP at', 'file'],
+      ['DPoP fresh', 'file']
+    ])
+    const proof = await verified(seen[1]?.proof ?? null)
+    expect(proof.jkt).toBe(jkt)
+    expect(proof.payload.ath).toBe(base64url.encode(await sha256('fresh')))
+  })
+
   it('ends a session whose key this browser lost', async () => {
     const oauth = instance()
     oauth.setToken({ access_token: 'at', token_type: 'DPoP', dpop_jkt: 'gone' })

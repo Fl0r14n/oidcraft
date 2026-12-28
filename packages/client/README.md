@@ -29,7 +29,12 @@ The access token goes only to this page's origin, the provider's, and the origin
 A call to anywhere else, through the authorized `fetch` or the axios interceptors, carries no token,
 and its 401 leaves the session alone. A 401 from where the token did go ends the session, and of its
 body only `error` and `error_description` become the token state. An HTTP client of your own reports
-a 401 through `onUnauthorized(url, body, headers)`, which applies the same rule; the axios interceptors do.
+a 401 through `onUnauthorized(url, body, headers, sent)`, which applies the same rule; the axios interceptors do.
+
+A slow upload may be answered 401 because its token expired on the way. `oauth.fetch` then refreshes and sends it
+again, once, unless its body is a stream or someone else has signed in meanwhile, and a session that has a new token
+by then keeps it. An HTTP client of your own gets the second half by passing the `Authorization` header it sent
+as `sent`; the axios interceptors do not pass it yet.
 
 ## Tokens bound to this browser (DPoP)
 

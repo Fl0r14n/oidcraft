@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'bun:test'
 import type { OAuth } from './module'
-import { createOAuth, installStorage, mockOAuthFunctions, registerOAuthCleanup } from './test-utils'
+import { createOAuth, idToken, installStorage, mockOAuthFunctions, registerOAuthCleanup } from './test-utils'
 
 const local = installStorage()
 registerOAuthCleanup()
@@ -238,6 +238,112 @@ describe('authorized transport', () => {
       expect(response.status).toBe(401)
       expect(oauth.token()).toEqual({})
       expect(oauth.isAuthorized()).toBe(false)
+    })
+
+    // FR-L6: a slow upload is checked once it is in, by when its token may have expired and been refreshed.
+    describe('answered 401 for a token that lapsed while the request was under way', () => {
+      const ada = { token_type: 'Bearer', id_token: idToken({ sub: 'ada' }), refresh_token: 'r' }
+      const old = { ...ada, access_token: 'old', expiresAt: Date.now() + 600_000 }
+      const fresh = { ...ada, access_token: 'fresh', expiresAt: Date.now() + 1_800_000 }
+      /** The API as a buffering proxy leaves it: `meanwhile` is what happens before it looks at the first request's token. */
+      const upload = async (meanwhile: () => void, init: RequestInit = { method: 'POST', body: 'file' }, over = {}) => {
+        oauth.setConfig({ tokenPath: '/t', clientId: 'c' })
+        oauth.setToken({ ...old, ...over })
+        respond = () => {
+          if (seen.length === 1) meanwhile()
+          return seen.at(-1)?.authorization === 'Bearer fresh' ? Response.json({ ok: true }) : new Response(null, { status: 401 })
+        }
+        const response = await oauth.fetch(`${origin()}/api/upload`, init)
+        return { status: response.status, sent: seen.map(({ authorization }) => authorization) }
+      }
+
+      it('sends it again with the token the session has by then', async () => {
+        const { status, sent } = await upload(() => oauth.setToken(fresh))
+
+        expect(status).toBe(200)
+        expect(sent).toEqual(['Bearer old', 'Bearer fresh'])
+        expect(oauth.token().access_token).toBe('fresh')
+      })
+
+      it('refreshes first where nothing else has', async () => {
+        refresh.mockResolvedValue({ access_token: 'fresh', token_type: 'Bearer', expires_in: 600 })
+
+        const { status, sent } = await upload(() => oauth.setToken({ ...old, expiresAt: Date.now() - 1 }))
+
+        expect(status).toBe(200)
+        expect(sent).toEqual(['Bearer old', 'Bearer fresh'])
+        expect(refresh).toHaveBeenCalledTimes(1)
+      })
+
+      it('sends a Request again whole', async () => {
+        oauth.setToken(old)
+        const bodies: string[] = []
+        const api = Bun.serve({
+          port: 0,
+          fetch: async request => {
+            bodies.push(await request.text())
+            if (bodies.length === 1) oauth.setToken(fresh)
+            return new Response(null, { status: bodies.length === 1 ? 401 : 200 })
+          }
+        })
+        oauth.setOAuthConfig({ resourceOrigins: [api.url.origin] })
+        const response = await oauth.fetch(new Request(`${api.url.origin}/upload`, { method: 'POST', body: 'file' }))
+        await api.stop(true)
+
+        expect(response.status).toBe(200)
+        expect(bodies).toEqual(['file', 'file'])
+      })
+
+      it("neither sends it under another person's token nor ends their session", async () => {
+        const grace = { ...fresh, id_token: idToken({ sub: 'grace' }) }
+
+        const { status, sent } = await upload(() => oauth.setToken(grace))
+
+        expect(status).toBe(401)
+        expect(sent).toEqual(['Bearer old'])
+        expect(oauth.token()).toEqual(grace)
+      })
+
+      it('does not send a stream twice, and keeps the session', async () => {
+        const body = new Blob(['file']).stream()
+
+        const { status, sent } = await upload(() => oauth.setToken(fresh), { method: 'POST', body })
+
+        expect(status).toBe(401)
+        expect(sent).toEqual(['Bearer old'])
+        expect(oauth.token().access_token).toBe('fresh')
+      })
+
+      it('sends it again once, and ends the session when its new token is refused too', async () => {
+        const { status, sent } = await upload(() => oauth.setToken({ ...fresh, access_token: 'refused' }))
+
+        expect(status).toBe(401)
+        expect(sent).toEqual(['Bearer old', 'Bearer refused'])
+        expect(oauth.token()).toEqual({})
+      })
+
+      it('leaves a sign-out as it was', async () => {
+        await upload(() => oauth.setToken({}))
+
+        expect(oauth.token()).toEqual({})
+        expect(seen).toHaveLength(1)
+      })
+
+      it('ends the session whose token is refused while it is still the one', async () => {
+        const { sent } = await upload(() => undefined)
+
+        expect(sent).toEqual(['Bearer old'])
+        expect(refresh).not.toHaveBeenCalled()
+        expect(oauth.token()).toEqual({})
+      })
+
+      it('tells an HTTP client of its own the same, by the `Authorization` it sent', () => {
+        oauth.setToken(fresh)
+        oauth.onUnauthorized(`${origin()}/api`, undefined, undefined, 'Bearer old')
+        expect(oauth.token().access_token).toBe('fresh')
+        oauth.onUnauthorized(`${origin()}/api`, undefined, undefined, 'Bearer fresh')
+        expect(oauth.token()).toEqual({})
+      })
     })
 
     it('leaves the token alone on other statuses', async () => {

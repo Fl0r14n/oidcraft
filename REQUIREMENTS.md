@@ -741,7 +741,10 @@ the application names (RFC 9700 §2.3): a call to any other URL carries none. A 
 those ends the session, and its `error` and `error_description` become the token state, so the
 application renders why it was signed out from the same place it reads the token; nothing else in
 the body is kept, and a body that is not a JSON object leaves an empty token. A `401` from anywhere
-else is not about this token and changes nothing.
+else is not about this token and changes nothing. Nor does one about a token the session has replaced:
+a slow upload may be answered after its token expired. The instance's `fetch` refreshes a token that has
+expired by then and sends the request again, once, where the session is the same one refreshed, by its
+key or its ID token's `sub`, and never under another person's token.
 
 **FR-L7** — No module-level instance. Every binding resolves its instance through its framework's
 injection, so one instance per request is isolated under concurrent server rendering, and
